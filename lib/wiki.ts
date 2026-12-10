@@ -1,9 +1,9 @@
 import fs from "node:fs/promises";
-import { cacheLife, cacheTag } from "next/cache";
 import path from "node:path";
+import { cacheLife, cacheTag } from "next/cache";
+import { HIDDEN_WIKI_SLUGS } from "@/lib/wiki-hidden";
 
 const WIKI_DIR = path.join(process.cwd(), "content", "wiki");
-const HIDDEN_WIKI_SLUGS = new Set(["shaders-and-gpu-programming"]);
 
 export interface WikiEntry {
 	slug: string;
@@ -43,6 +43,43 @@ function parseFrontmatter(raw: string): { frontmatter: Frontmatter; body: string
 	};
 
 	return { frontmatter, body };
+}
+
+function referencesHiddenSlug(text: string): boolean {
+	for (const match of text.matchAll(/\[\[([^|\]]+?)(?:\|[^\]]+)?\]\]/g)) {
+		if (HIDDEN_WIKI_SLUGS.has(match[1].trim())) return true;
+	}
+	return false;
+}
+
+/** Drops list items and sentences that link to hidden articles, then any heading left empty. */
+function stripHiddenReferences(body: string): string {
+	const lines = body
+		.split("\n")
+		.filter((line) => !(/^\s*(?:[-*+]|\d+\.)\s/.test(line) && referencesHiddenSlug(line)))
+		.map((line) =>
+			referencesHiddenSlug(line)
+				? line
+						.split(/(?<=[.!?])\s+/)
+						.filter((sentence) => !referencesHiddenSlug(sentence))
+						.join(" ")
+				: line,
+		);
+
+	const result: string[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		const heading = lines[i].match(/^(#{1,6})\s/);
+		if (heading) {
+			let next = i + 1;
+			while (next < lines.length && lines[next].trim() === "") next++;
+			const nextHeading = lines[next]?.match(/^(#{1,6})\s/);
+			const isEmpty =
+				next >= lines.length || (nextHeading && nextHeading[1].length <= heading[1].length);
+			if (isEmpty) continue;
+		}
+		result.push(lines[i]);
+	}
+	return result.join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
 async function readArticleTitle(slug: string): Promise<string> {
@@ -109,7 +146,7 @@ export async function getWikiArticleExcerpt(slug: string): Promise<string> {
 	try {
 		const raw = await fs.readFile(path.join(WIKI_DIR, `${slug}.md`), "utf-8");
 		const { body } = parseFrontmatter(raw);
-		const withoutTitle = body.replace(/^# .+\n+/, "");
+		const withoutTitle = stripHiddenReferences(body).replace(/^# .+\n+/, "");
 		const firstParagraph = withoutTitle.split(/\n\n/)[0]?.trim() ?? "";
 		return firstParagraph
 			.replace(/\[\[([^|\]]+?)(?:\|([^\]]+))?\]\]/g, (_, slugPart: string, alias?: string) => {
@@ -137,7 +174,7 @@ export async function getWikiArticle(
 
 		const titleMatch = body.match(/^# (.+)/m);
 		const title = frontmatter.title ?? titleMatch?.[1] ?? slugToTitle(slug);
-		const content = body.replace(/^# .+\n+/, "");
+		const content = stripHiddenReferences(body.replace(/^# .+\n+/, ""));
 
 		return { title, body: content };
 	} catch {

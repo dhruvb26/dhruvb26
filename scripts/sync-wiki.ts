@@ -1,6 +1,7 @@
 import fs from "node:fs";
-import path from "node:path";
 import os from "node:os";
+import path from "node:path";
+import { HIDDEN_WIKI_SLUGS } from "../lib/wiki-hidden";
 
 const SOURCE = path.join(os.homedir(), "Documents", "Vault", "wiki");
 const DEST = path.join(process.cwd(), "content", "wiki");
@@ -34,6 +35,7 @@ let count = 0;
 for (const file of files) {
 	const src = path.join(SOURCE, file);
 	if (!fs.statSync(src).isFile()) continue;
+	if (HIDDEN_WIKI_SLUGS.has(file.replace(/\.md$/, ""))) continue;
 	fs.copyFileSync(src, path.join(DEST, file));
 	count++;
 }
