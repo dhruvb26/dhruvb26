@@ -1,12 +1,26 @@
 "use client";
 
 import { Show } from "@clerk/nextjs";
-import { ArrowUpRightIcon, ChevronRight } from "lucide-react";
-import Image from "next/image";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { LabControls } from "@/components/lab-controls";
-import { hoverArrowClass } from "@/lib/hover-arrow";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+	Sidebar,
+	SidebarContent,
+	SidebarFooter,
+	SidebarGroup,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuSub,
+	SidebarMenuSubButton,
+	SidebarMenuSubItem,
+	SidebarProvider,
+} from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
 import type { WikiCategory } from "@/lib/wiki";
 
 interface ProjectLink {
@@ -14,10 +28,31 @@ interface ProjectLink {
 	title: string;
 }
 
-const sectionLinkClass =
-	"flex min-h-11 w-full items-center rounded-md text-xl font-medium tracking-tight transition-colors";
-const socialLinkClass =
-	"group/link inline-flex items-center text-xl text-foreground transition-colors duration-300 ease-out hover:text-foreground/70";
+const socialLinks = [
+	{ label: "GitHub", href: "https://github.com/dhruvb26" },
+	{ label: "LinkedIn", href: "https://www.linkedin.com/in/dhruvb26/" },
+];
+
+// Link styling matches inline markdown links; h-8 + px-2 match sidebar menu button rhythm.
+const linkClass = "flex h-8 items-center px-2 text-link underline-offset-3 hover:underline";
+
+// Sidebar never scrolls as a whole: an open section shrinks to the space left
+// and its sub-menu scrolls on its own, keeping top-level items and footer in view.
+// The open top-level section (Projects/Wiki) is the only scroll area; nested category
+// lists keep their full height so nothing inside them gets squeezed out of view.
+const sectionSubMenuClass = "mr-0 min-h-0 overflow-x-hidden overflow-y-auto py-0 pr-0";
+// Category headers stick to the top of the section while their articles scroll
+// (IDE-explorer "sticky scroll"); the next header pushes the previous one off.
+// Articles get scroll margin so revealing one never tucks it under its sticky header.
+const nestedSubMenuClass = "mr-0 pr-0 [&_[data-sidebar=menu-sub-button]]:scroll-mt-14";
+
+// Below md titles truncate (primitive's last-span truncate); md+ they wrap.
+const wrapButtonClass = "md:h-auto md:min-h-7 md:py-1.5 md:leading-snug";
+const wrapTextClass = "min-w-0 md:overflow-visible! md:whitespace-normal! md:wrap-anywhere";
+
+function sectionItemClass(isOpen: boolean) {
+	return isOpen ? "flex min-h-0 flex-col" : "shrink-0";
+}
 
 function activeSlug(pathname: string, section: string, firstSlug?: string) {
 	if (pathname === section) return firstSlug;
@@ -47,6 +82,88 @@ function stopTitleScroll(event: React.SyntheticEvent<HTMLAnchorElement>) {
 	delete event.currentTarget.dataset.overflowing;
 }
 
+type TitleOverflow = "wrap" | "scroll";
+
+/** How long sub-item titles behave. "scroll" truncates and pans the full title on hover/focus. */
+const TITLE_OVERFLOW: TitleOverflow = "wrap";
+
+/** Keeps the selected sub-item visible inside its scrollable section, on navigation and resize. */
+function ScrollActiveItemIntoView({ pathname }: { pathname: string }) {
+	// biome-ignore lint/correctness/useExhaustiveDependencies: re-run on route change
+	useEffect(() => {
+		const active = document.querySelector<HTMLElement>(
+			'[data-sidebar="menu-sub-button"][data-active="true"]',
+		);
+		if (!active) return;
+		let frame = 0;
+		const reveal = () => {
+			active.scrollIntoView({ block: "nearest" });
+			// Layout can shift once more after a resize settles (e.g. scrollbar appearing),
+			// so check again on the next frame.
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => active.scrollIntoView({ block: "nearest" }));
+		};
+		reveal();
+		// Item heights change with viewport size (wrap vs truncate, root font size), so
+		// re-reveal whenever the item or its scroll area is resized.
+		const observer = new ResizeObserver(reveal);
+		observer.observe(active);
+		let scroller = active.parentElement;
+		while (scroller && getComputedStyle(scroller).overflowY !== "auto") {
+			scroller = scroller.parentElement;
+		}
+		if (scroller) observer.observe(scroller);
+		return () => {
+			observer.disconnect();
+			cancelAnimationFrame(frame);
+		};
+	}, [pathname]);
+	return null;
+}
+
+function TitleLink({
+	href,
+	title,
+	isActive,
+	overflow = TITLE_OVERFLOW,
+}: {
+	href: string;
+	title: string;
+	isActive: boolean;
+	overflow?: TitleOverflow;
+}) {
+	if (overflow === "wrap") {
+		return (
+			<SidebarMenuSubButton asChild isActive={isActive} className={wrapButtonClass}>
+				<Link href={href} aria-current={isActive ? "page" : undefined}>
+					<span className={wrapTextClass}>{title}</span>
+				</Link>
+			</SidebarMenuSubButton>
+		);
+	}
+
+	return (
+		<SidebarMenuSubButton asChild isActive={isActive}>
+			<Link
+				href={href}
+				aria-current={isActive ? "page" : undefined}
+				onPointerEnter={startTitleScroll}
+				onPointerLeave={stopTitleScroll}
+				onFocus={startTitleScroll}
+				onBlur={stopTitleScroll}
+				className="sidebar-title-link"
+			>
+				<span className="sidebar-title-viewport relative block min-w-0 flex-1 overflow-hidden">
+					<span className="sidebar-title-preview block truncate">{title}</span>
+					<span aria-hidden="true" className="sidebar-title-full">
+						{title}
+					</span>
+				</span>
+			</Link>
+		</SidebarMenuSubButton>
+	);
+}
+
 export function KnowledgeShell({
 	categories,
 	projects,
@@ -64,167 +181,156 @@ export function KnowledgeShell({
 			: "me";
 	const activeProject = activeSlug(pathname, "/me/projects", projects[0]?.slug);
 	const activeWiki = activeSlug(pathname, "/me/wiki", categories[0]?.entries[0]?.slug);
+	const activeCategory = categories.find((category) =>
+		category.entries.some((entry) => entry.slug === activeWiki),
+	)?.name;
+
+	const [openCategories, setOpenCategories] = useState<string[]>(() =>
+		activeCategory ? [activeCategory] : [],
+	);
+	const setCategoryOpen = (name: string, open: boolean) =>
+		setOpenCategories((current) => {
+			const rest = current.filter((n) => n !== name);
+			return open ? [...rest, name] : rest;
+		});
+
+	// Navigating to an article in a collapsed category opens it.
+	useEffect(() => {
+		if (!activeCategory) return;
+		setOpenCategories((current) =>
+			current.includes(activeCategory) ? current : [...current, activeCategory],
+		);
+	}, [activeCategory]);
 
 	return (
-		<div className="flex min-h-dvh w-full flex-col bg-background lg:grid lg:grid-cols-[minmax(0,30%)_minmax(0,70%)]">
-			<div className="min-w-0 lg:col-start-2 lg:row-start-1">{children}</div>
-			<aside className="flex flex-col gap-2 px-6 py-8 sm:px-10 lg:sticky lg:top-0 lg:col-start-1 lg:row-start-1 lg:h-dvh lg:overflow-hidden lg:px-12 lg:py-12">
-				<div className="flex shrink-0 flex-col gap-6">
-					<Link
-						href="/"
-						aria-label="Home"
-						className="flex size-8 shrink-0 items-center justify-center"
-					>
-						<Image src="/favicon.ico" alt="" width={32} height={32} unoptimized />
-					</Link>
-					<nav aria-label="Main sections" className="flex flex-col items-stretch gap-2">
-						<Link
-							href="/"
-							aria-current={section === "me" ? "page" : undefined}
-							className={`${sectionLinkClass} ${section === "me" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-						>
-							Me
-						</Link>
-						<Link
-							href="/me/projects"
-							aria-current={section === "projects" ? "page" : undefined}
-							className={`${sectionLinkClass} ${section === "projects" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-						>
-							Projects
-						</Link>
-						{section === "projects" ? (
-							<div className="ml-4 flex flex-col self-stretch">
-								{projects.map((project) => (
-									<Link
-										key={project.slug}
-										href={`/me/projects/${project.slug}`}
-										aria-current={activeProject === project.slug ? "page" : undefined}
-										onPointerEnter={startTitleScroll}
-										onPointerLeave={stopTitleScroll}
-										onFocus={startTitleScroll}
-										onBlur={stopTitleScroll}
-										className={`sidebar-title-link flex min-h-9 w-full min-w-0 items-center rounded-md px-3 py-2 text-base leading-snug transition-colors ${
-											activeProject === project.slug
-												? "bg-muted font-medium text-foreground"
-												: "text-muted-foreground hover:bg-muted hover:text-foreground"
-										}`}
-									>
-										<span className="sidebar-title-viewport relative block min-w-0 flex-1 overflow-hidden">
-											<span className="sidebar-title-preview block truncate">{project.title}</span>
-											<span aria-hidden="true" className="sidebar-title-full">
-												{project.title}
-											</span>
-										</span>
+		<SidebarProvider>
+			<Sidebar
+				collapsible="none"
+				aria-label="Site navigation"
+				className="sticky top-0 h-svh w-40 shrink-0 py-10 pl-2 md:pl-4 sm:w-52 md:w-(--sidebar-width) md:py-16 lg:pt-[6.5rem] [@media(height<36rem)]:py-6!"
+			>
+				<SidebarContent className="overflow-hidden">
+					<SidebarGroup className="min-h-0">
+						<SidebarMenu className="min-h-0">
+							<SidebarMenuItem className="shrink-0">
+								<SidebarMenuButton asChild isActive={section === "me"}>
+									<Link href="/" aria-current={section === "me" ? "page" : undefined}>
+										<span>About Me</span>
 									</Link>
-								))}
-							</div>
-						) : null}
-						<Link
-							href="/me/wiki"
-							aria-current={section === "wiki" ? "page" : undefined}
-							className={`${sectionLinkClass} ${section === "wiki" ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-						>
-							Wiki
-						</Link>
-					</nav>
-				</div>
-				{section === "wiki" ? (
-					<nav aria-label="Wiki topics" className="min-h-0 lg:flex-1 lg:overflow-y-auto">
-						<div className="ml-4 flex flex-col gap-3">
-							{categories.map((category) => {
-								const isActive = category.entries.some((entry) => entry.slug === activeWiki);
-								return (
-									<details key={category.name} open={isActive} className="group/wiki-topic">
-										<summary
-											className={`flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md px-2 py-2 text-base leading-snug font-medium transition-colors [&::-webkit-details-marker]:hidden ${
-												isActive
-													? "bg-muted text-foreground"
-													: "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-											}`}
-										>
-											<ChevronRight
-												aria-hidden="true"
-												className="size-3.5 shrink-0 transition-transform group-open/wiki-topic:rotate-90"
-											/>
-											{category.name}
-										</summary>
-										<div className="ml-4 flex flex-col pt-2">
-											{category.entries.map((entry) => (
-												<Link
-													key={entry.slug}
-													href={`/me/wiki/${entry.slug}`}
-													aria-current={activeWiki === entry.slug ? "page" : undefined}
-													onPointerEnter={startTitleScroll}
-													onPointerLeave={stopTitleScroll}
-													onFocus={startTitleScroll}
-													onBlur={stopTitleScroll}
-													className={`sidebar-title-link flex min-h-9 w-full min-w-0 items-center rounded-md px-3 py-2 text-base leading-snug transition-colors ${
-														activeWiki === entry.slug
-															? "bg-muted font-medium text-foreground"
-															: "text-muted-foreground hover:bg-muted hover:text-foreground"
-													}`}
+								</SidebarMenuButton>
+							</SidebarMenuItem>
+
+							<SidebarMenuItem className={sectionItemClass(section === "projects")}>
+								<SidebarMenuButton asChild className="shrink-0" isActive={section === "projects"}>
+									<Link
+										href="/me/projects"
+										aria-current={section === "projects" ? "page" : undefined}
+									>
+										<span>Projects</span>
+									</Link>
+								</SidebarMenuButton>
+								{section === "projects" ? (
+									<SidebarMenuSub className={sectionSubMenuClass}>
+										{projects.map((project) => (
+											<SidebarMenuSubItem key={project.slug}>
+												<TitleLink
+													href={`/me/projects/${project.slug}`}
+													title={project.title}
+													isActive={activeProject === project.slug}
+												/>
+											</SidebarMenuSubItem>
+										))}
+									</SidebarMenuSub>
+								) : null}
+							</SidebarMenuItem>
+
+							<SidebarMenuItem className={sectionItemClass(section === "wiki")}>
+								<SidebarMenuButton asChild className="shrink-0" isActive={section === "wiki"}>
+									<Link href="/me/wiki" aria-current={section === "wiki" ? "page" : undefined}>
+										<span>Wiki</span>
+									</Link>
+								</SidebarMenuButton>
+								{section === "wiki" ? (
+									<SidebarMenuSub className={sectionSubMenuClass}>
+										{categories.map((category) => {
+											return (
+												<Collapsible
+													key={category.name}
+													open={openCategories.includes(category.name)}
+													onOpenChange={(open) => setCategoryOpen(category.name, open)}
+													className="group/collapsible shrink-0"
+													asChild
 												>
-													<span className="sidebar-title-viewport relative block min-w-0 flex-1 overflow-hidden">
-														<span className="sidebar-title-preview block truncate">
-															{entry.title}
-														</span>
-														<span aria-hidden="true" className="sidebar-title-full">
-															{entry.title}
-														</span>
-													</span>
-												</Link>
-											))}
-										</div>
-									</details>
-								);
-							})}
-						</div>
-					</nav>
-				) : null}
-				<div className="mt-auto flex shrink-0 flex-col items-start gap-2 pt-4">
+													<SidebarMenuSubItem>
+														<CollapsibleTrigger asChild className="shrink-0">
+															<SidebarMenuSubButton
+																asChild
+																className={cn(
+																	wrapButtonClass,
+																	"sticky top-0 z-10 bg-sidebar text-left md:items-start",
+																)}
+															>
+																<button type="button" className="w-full cursor-pointer">
+																	<ChevronRight
+																		aria-hidden="true"
+																		className="transition-transform md:mt-px group-data-[state=open]/collapsible:rotate-90"
+																	/>
+																	<span className={wrapTextClass}>{category.name}</span>
+																</button>
+															</SidebarMenuSubButton>
+														</CollapsibleTrigger>
+														<CollapsibleContent>
+															<SidebarMenuSub className={nestedSubMenuClass}>
+																{category.entries.map((entry) => (
+																	<SidebarMenuSubItem key={entry.slug}>
+																		<TitleLink
+																			href={`/me/wiki/${entry.slug}`}
+																			title={entry.title}
+																			isActive={activeWiki === entry.slug}
+																		/>
+																	</SidebarMenuSubItem>
+																))}
+															</SidebarMenuSub>
+														</CollapsibleContent>
+													</SidebarMenuSubItem>
+												</Collapsible>
+											);
+										})}
+									</SidebarMenuSub>
+								) : null}
+							</SidebarMenuItem>
+						</SidebarMenu>
+					</SidebarGroup>
+				</SidebarContent>
+				<SidebarFooter>
 					<nav
 						aria-label="Social links"
-						className="flex flex-wrap items-center gap-x-6 gap-y-2 lg:flex-col lg:items-start lg:gap-1"
+						className="flex flex-col items-start gap-1 text-sm sm:text-base"
 					>
-						<a
-							href="https://github.com/dhruvb26"
-							target="_blank"
-							rel="noopener noreferrer"
-							className={socialLinkClass}
-						>
-							GitHub
-							<span className={hoverArrowClass}>
-								<ArrowUpRightIcon
-									aria-hidden="true"
-									className="size-4 shrink-0"
-									strokeWidth={2.75}
-								/>
-							</span>
-						</a>
-						<a
-							href="https://www.linkedin.com/in/dhruvb26/"
-							target="_blank"
-							rel="noopener noreferrer"
-							className={socialLinkClass}
-						>
-							LinkedIn
-							<span className={hoverArrowClass}>
-								<ArrowUpRightIcon
-									aria-hidden="true"
-									className="size-4 shrink-0"
-									strokeWidth={2.75}
-								/>
-							</span>
-						</a>
+						{socialLinks.map((link) => (
+							<a
+								key={link.href}
+								href={link.href}
+								target="_blank"
+								rel="noopener noreferrer"
+								className={linkClass}
+							>
+								{link.label}
+							</a>
+						))}
 						<Show when="signed-in" fallback={null}>
-							<Link href="/lab/board" className={socialLinkClass}>
+							<Link href="/lab/board" className={linkClass}>
 								Lab
 							</Link>
 						</Show>
 					</nav>
-				</div>
-			</aside>
+				</SidebarFooter>
+			</Sidebar>
+			<div className="relative flex w-full min-w-0 flex-1 flex-col bg-background">
+				<ScrollActiveItemIntoView pathname={pathname} />
+				{children}
+			</div>
 			<LabControls showHome={false} />
-		</div>
+		</SidebarProvider>
 	);
 }
