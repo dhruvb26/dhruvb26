@@ -7,13 +7,13 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 /**
- * The thumbnail shown when dhruv-b.dev is shared (LinkedIn, Slack, X, ...).
- * The favicon (app/og-favicon.png, taken from app/favicon.ico) is shown at
- * its original 48x48 size — upscaling it to fill the card made it blurry.
+ * The thumbnail shown when dhruv-b.dev is shared (LinkedIn, Slack, X, ...):
+ * the site's gradient (app/og-background.jpg, pre-cropped to 1200x630) with the
+ * name in the bottom-right corner.
  */
 export default async function OpengraphImage() {
-	const favicon = await readFile(join(process.cwd(), "app/og-favicon.png"));
-	const faviconSrc = `data:image/png;base64,${favicon.toString("base64")}`;
+	const background = await readFile(join(process.cwd(), "app/og-background.jpg"));
+	const backgroundSrc = `data:image/jpeg;base64,${background.toString("base64")}`;
 
 	return new ImageResponse(
 		<div
@@ -21,29 +21,21 @@ export default async function OpengraphImage() {
 				width: "100%",
 				height: "100%",
 				display: "flex",
-				flexDirection: "column",
-				justifyContent: "space-between",
-				backgroundColor: "#111111",
-				color: "#ffffff",
-				padding: "72px 80px",
-				fontFamily: "sans-serif",
+				alignItems: "flex-end",
+				justifyContent: "flex-end",
+				padding: "64px 72px",
+				color: "#000000",
 			}}
 		>
-			<div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-				{/* biome-ignore lint/performance/noImgElement: ImageResponse renders to a static image */}
-				<img src={faviconSrc} alt="" width={48} height={48} />
-				<div
-					style={{
-						marginTop: 36,
-						fontSize: 84,
-						fontWeight: 600,
-						letterSpacing: "-0.02em",
-					}}
-				>
-					Dhruv Bansal
-				</div>
-			</div>
-			<div style={{ fontSize: 26 }}>dhruv-b.dev</div>
+			{/* biome-ignore lint/performance/noImgElement: ImageResponse renders to a static image */}
+			<img
+				src={backgroundSrc}
+				alt=""
+				width={size.width}
+				height={size.height}
+				style={{ position: "absolute", top: 0, left: 0 }}
+			/>
+			<div style={{ fontSize: 56, letterSpacing: "-0.02em" }}>Dhruv Bansal</div>
 		</div>,
 		size,
 	);
