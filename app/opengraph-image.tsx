@@ -9,7 +9,7 @@ export const contentType = "image/png";
 /**
  * The thumbnail shown when dhruv-b.dev is shared (LinkedIn, Slack, X, ...):
  * the site's gradient (app/og-background.jpg, pre-cropped to 1200x630) with the
- * name in the bottom-right corner.
+ * name in the top-left corner and the domain in the bottom-right.
  */
 export default async function OpengraphImage() {
 	const background = await readFile(join(process.cwd(), "app/og-background.jpg"));
@@ -21,8 +21,8 @@ export default async function OpengraphImage() {
 				width: "100%",
 				height: "100%",
 				display: "flex",
-				alignItems: "flex-end",
-				justifyContent: "flex-end",
+				flexDirection: "column",
+				justifyContent: "space-between",
 				padding: "64px 72px",
 				color: "#000000",
 			}}
@@ -36,6 +36,7 @@ export default async function OpengraphImage() {
 				style={{ position: "absolute", top: 0, left: 0 }}
 			/>
 			<div style={{ fontSize: 56, letterSpacing: "-0.02em" }}>Dhruv Bansal</div>
+			<div style={{ alignSelf: "flex-end", fontSize: 28 }}>dhruv-b.dev</div>
 		</div>,
 		size,
 	);
