@@ -1,10 +1,8 @@
-import { ArrowUpRightIcon } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { isExternal, markdownHeadingClassNames } from "@/components/markdown";
-import { hoverArrowClass } from "@/lib/hover-arrow";
 import { cn } from "@/lib/utils";
 
 const components: Components = {
@@ -29,7 +27,7 @@ const components: Components = {
 		</h5>
 	),
 	p: ({ children, node: _node, ...props }) => (
-		<p className="text-base leading-7 text-muted-foreground" {...props}>
+		<p className="text-sm leading-7 text-muted-foreground" {...props}>
 			{children}
 		</p>
 	),
@@ -38,25 +36,17 @@ const components: Components = {
 		return (
 			<a
 				href={href}
-				className={cn(
-					"text-link transition-colors hover:text-link/80",
-					external && "group/link inline-flex items-center",
-				)}
+				className="text-link underline-offset-3 hover:underline"
 				{...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
 				{...props}
 			>
 				{children}
-				{external && (
-					<span className={hoverArrowClass}>
-						<ArrowUpRightIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.75} />
-					</span>
-				)}
 			</a>
 		);
 	},
 	ul: ({ children, node: _node, ...props }) => (
 		<ul
-			className="ml-5 list-disc space-y-2 text-muted-foreground marker:text-foreground/40"
+			className="ml-5 list-disc space-y-2 text-sm text-muted-foreground marker:text-foreground/40"
 			{...props}
 		>
 			{children}
@@ -64,7 +54,7 @@ const components: Components = {
 	),
 	ol: ({ children, node: _node, ...props }) => (
 		<ol
-			className="ml-5 list-decimal space-y-2 text-muted-foreground marker:text-foreground/40"
+			className="ml-5 list-decimal space-y-2 text-sm text-muted-foreground marker:text-foreground/40"
 			{...props}
 		>
 			{children}
@@ -82,7 +72,7 @@ const components: Components = {
 	),
 	code: ({ children, className, node: _node, ...props }) =>
 		className ? (
-			<code className={cn("font-mono text-sm", className)} {...props}>
+			<code className={cn("font-mono text-xs", className)} {...props}>
 				{children}
 			</code>
 		) : (
@@ -103,7 +93,7 @@ const components: Components = {
 	),
 	table: ({ children, node: _node, ...props }) => (
 		<div className="overflow-x-auto rounded-md border border-border">
-			<table className="w-full border-collapse text-sm" {...props}>
+			<table className="w-full border-collapse text-xs" {...props}>
 				{children}
 			</table>
 		</div>

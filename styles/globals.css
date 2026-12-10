@@ -160,10 +160,10 @@
 
 @layer components {
 	.msg-info {
-		@apply text-sm text-muted-foreground;
+		@apply text-xs text-muted-foreground;
 	}
 	.msg-error {
-		@apply text-sm text-destructive;
+		@apply text-xs text-destructive;
 	}
 }
 

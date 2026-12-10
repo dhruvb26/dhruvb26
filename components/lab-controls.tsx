@@ -24,7 +24,7 @@ export function LabControls({ showHome = true }: { showHome?: boolean }) {
 				<button
 					type="button"
 					onClick={() => router.push("/")}
-					className="text-base text-muted-foreground/50 hover:text-muted-foreground transition-colors duration-200"
+					className="text-sm text-muted-foreground/50 hover:text-muted-foreground transition-colors duration-200"
 				>
 					Home
 				</button>
@@ -33,7 +33,7 @@ export function LabControls({ showHome = true }: { showHome?: boolean }) {
 				<button
 					type="button"
 					onClick={() => signOut()}
-					className="text-base text-muted-foreground/50 hover:text-muted-foreground transition-colors duration-200"
+					className="text-sm text-muted-foreground/50 hover:text-muted-foreground transition-colors duration-200"
 				>
 					Sign Out
 				</button>

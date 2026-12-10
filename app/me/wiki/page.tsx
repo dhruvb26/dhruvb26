@@ -10,8 +10,8 @@ export default async function WikiPage() {
 	}
 
 	return (
-		<main className="mx-auto w-full max-w-4xl px-8 py-16 lg:pt-[6.5rem]">
-			<h1 className="text-2xl font-medium">Wiki</h1>
+		<main className="w-full max-w-3xl pr-8 pl-4 sm:pr-12 sm:pl-6 md:pr-16 md:pl-8 py-16 lg:pt-[6.5rem]">
+			<h1 className="text-sm font-medium sm:text-base">Wiki</h1>
 			<p className="mt-4 text-muted-foreground">No wiki articles are available yet.</p>
 		</main>
 	);

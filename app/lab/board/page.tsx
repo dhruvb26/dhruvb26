@@ -163,7 +163,7 @@ export default function BoardPage() {
 			>
 				{pageDragging && (
 					<div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center">
-						<p className="text-base text-muted-foreground">drop to upload</p>
+						<p className="text-sm text-muted-foreground">drop to upload</p>
 					</div>
 				)}
 				<main className="flex flex-1 w-full max-w-7xl mx-auto md:ml-[8%] md:mr-auto flex-col gap-8 py-16 px-6 sm:px-10 md:px-16 bg-background">
@@ -183,7 +183,7 @@ export default function BoardPage() {
 						<button
 							type="button"
 							onClick={() => inputRef.current?.click()}
-							className="text-base text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+							className="text-sm text-muted-foreground/50 hover:text-muted-foreground transition-colors"
 						>
 							Drop
 						</button>

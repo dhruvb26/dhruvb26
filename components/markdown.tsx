@@ -1,17 +1,16 @@
-import { ArrowUpRightIcon, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+// Article subheadings match sidebar sub-item text (text-sm).
 export const markdownHeadingClassNames = {
-	h1: "text-2xl font-medium",
-	h2: "text-xl font-medium",
-	h3: "text-lg font-medium",
-	h4: "text-base font-medium",
+	h1: "text-sm font-medium",
+	h2: "text-sm font-medium",
+	h3: "text-sm font-medium",
+	h4: "text-sm font-medium",
 } as const;
 
 function isLink(child: React.ReactNode): boolean {
@@ -49,7 +48,7 @@ export function isExternal(href?: string) {
 
 function InlineLink({ children, href, ...props }: React.ComponentProps<"a">) {
 	const external = isExternal(href);
-	const className = "text-link transition-colors duration-300 ease-out hover:text-link/80";
+	const className = "text-link underline-offset-3 hover:underline";
 	if (href?.startsWith("/") && !external) {
 		return (
 			<Link href={href} className={className} {...props}>
@@ -99,15 +98,12 @@ function TagLink({ children, href }: { children?: React.ReactNode; href?: string
 	const report = isReportLink(children);
 	const external = !report && isExternal(href);
 	return (
-		<a href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-			<Button
-				className="text-link px-0 transition-colors duration-300 ease-out hover:text-link/80"
-				variant="link"
-				size="lg"
-				hoverIcon={external ? ArrowUpRightIcon : ChevronRight}
-			>
-				{children}
-			</Button>
+		<a
+			href={href}
+			className="text-sm text-link underline-offset-3 hover:underline"
+			{...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+		>
+			{children}
 		</a>
 	);
 }
@@ -137,7 +133,7 @@ function getComponents(variant: "default" | "wiki"): Components {
 		p: ({ children, node: _node, ...props }) => {
 			if (variant === "wiki") {
 				return (
-					<p className="text-base leading-7 text-muted-foreground" {...props}>
+					<p className="text-sm leading-7 text-muted-foreground" {...props}>
 						{children}
 					</p>
 				);
@@ -145,13 +141,13 @@ function getComponents(variant: "default" | "wiki"): Components {
 			const { body, links } = splitTrailingLinks(children);
 			if (links.length === 0) {
 				return (
-					<p className="text-base text-muted-foreground leading-relaxed" {...props}>
+					<p className="text-sm text-muted-foreground leading-relaxed" {...props}>
 						{children}
 					</p>
 				);
 			}
 			return (
-				<div className="text-base text-muted-foreground leading-relaxed">
+				<div className="text-sm text-muted-foreground leading-relaxed">
 					<p>{body}</p>
 					<span className="inline-flex flex-wrap gap-1.5 mt-2">
 						{links.map((link) => {
@@ -183,7 +179,7 @@ function getComponents(variant: "default" | "wiki"): Components {
 			</ol>
 		),
 		li: ({ children, node: _node, ...props }) => (
-			<li className="text-base leading-7" {...props}>
+			<li className="text-sm leading-7" {...props}>
 				{children}
 			</li>
 		),
@@ -195,13 +191,13 @@ function getComponents(variant: "default" | "wiki"): Components {
 		code: ({ children, className: codeClassName, node: _node, ...props }) => {
 			const isInline = !codeClassName;
 			return isInline ? (
-				<code className="rounded bg-muted px-1.5 py-0.5 text-sm font-mono" {...props}>
+				<code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono" {...props}>
 					{children}
 				</code>
 			) : (
 				<code
 					className={cn(
-						"block rounded-md bg-muted p-4 text-sm font-mono overflow-x-auto",
+						"block rounded-md bg-muted p-4 text-xs font-mono overflow-x-auto",
 						codeClassName,
 					)}
 					{...props}
@@ -227,7 +223,7 @@ function getComponents(variant: "default" | "wiki"): Components {
 		),
 		table: ({ children, node: _node, ...props }) => (
 			<div className="overflow-x-auto my-1">
-				<table className="w-full border-collapse text-sm" {...props}>
+				<table className="w-full border-collapse text-xs" {...props}>
 					{children}
 				</table>
 			</div>
