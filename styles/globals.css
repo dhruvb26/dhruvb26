@@ -264,3 +264,52 @@
 		animation: none;
 	}
 }
+
+/* Shared vertical rhythm for the sidebar, page content, and fixed corner controls.
+   Pixel values so the root font-size scaling on small screens doesn't shift them. */
+:root {
+	--shell-top: 80px;
+	--shell-bottom: 48px;
+}
+@media (height < 36rem) {
+	:root {
+		--shell-top: 24px;
+		--shell-bottom: 24px;
+	}
+}
+
+/* Soft fade on the edges of a scroll area where content is cut off.
+   Edges are toggled by data-fade-top / data-fade-bottom (set from JS on scroll/resize). */
+@property --fade-top {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+@property --fade-bottom {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+.scroll-fade {
+	--fade-size: 1.5rem;
+	mask-image: linear-gradient(
+		to bottom,
+		transparent 0,
+		#000 var(--fade-top),
+		#000 calc(100% - var(--fade-bottom)),
+		transparent 100%
+	);
+	transition:
+		--fade-top 200ms ease,
+		--fade-bottom 200ms ease;
+}
+.scroll-fade[data-fade-top] {
+	--fade-top: var(--fade-size);
+}
+.scroll-fade[data-fade-bottom] {
+	--fade-bottom: var(--fade-size);
+}
+/* Sections with sticky headers already mark the top edge; fading it would hide the header. */
+.scroll-fade-bottom-only[data-fade-top] {
+	--fade-top: 0px;
+}

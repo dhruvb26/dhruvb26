@@ -40,7 +40,7 @@ const linkClass = "flex h-8 items-center px-2 text-link underline-offset-3 hover
 // and its sub-menu scrolls on its own, keeping top-level items and footer in view.
 // The open top-level section (Projects/Wiki) is the only scroll area; nested category
 // lists keep their full height so nothing inside them gets squeezed out of view.
-const sectionSubMenuClass = "mr-0 min-h-0 overflow-x-hidden overflow-y-auto py-0 pr-0";
+const sectionSubMenuClass = "scroll-fade mr-0 min-h-0 overflow-x-hidden overflow-y-auto py-0 pr-0";
 // Category headers stick to the top of the section while their articles scroll
 // (IDE-explorer "sticky scroll"); the next header pushes the previous one off.
 // Articles get scroll margin so revealing one never tucks it under its sticky header.
@@ -86,6 +86,25 @@ type TitleOverflow = "wrap" | "scroll";
 
 /** How long sub-item titles behave. "scroll" truncates and pans the full title on hover/focus. */
 const TITLE_OVERFLOW: TitleOverflow = "wrap";
+
+/** Ref callback: marks which edges of a scroll area have content cut off (for `.scroll-fade`). */
+function trackScrollEdges(el: HTMLElement | null) {
+	if (!el) return;
+	const update = () => {
+		el.toggleAttribute("data-fade-top", el.scrollTop > 1);
+		el.toggleAttribute("data-fade-bottom", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+	};
+	update();
+	el.addEventListener("scroll", update, { passive: true });
+	// Content height changes when categories expand/collapse or titles rewrap.
+	const observer = new ResizeObserver(update);
+	observer.observe(el);
+	for (const child of el.children) observer.observe(child);
+	return () => {
+		el.removeEventListener("scroll", update);
+		observer.disconnect();
+	};
+}
 
 /** Keeps the selected sub-item visible inside its scrollable section, on navigation and resize. */
 function ScrollActiveItemIntoView({ pathname }: { pathname: string }) {
@@ -204,13 +223,15 @@ export function KnowledgeShell({
 
 	return (
 		<SidebarProvider>
+			{/* Top padding minus the h-8 menu button's text inset ((2rem - line-height) / 2), so
+			    "About Me" lines up with the page title. */}
 			<Sidebar
 				collapsible="none"
 				aria-label="Site navigation"
-				className="sticky top-0 h-svh w-40 shrink-0 py-10 pl-2 md:pl-4 sm:w-52 md:w-(--sidebar-width) md:py-16 lg:pt-[6.5rem] [@media(height<36rem)]:py-6!"
+				className="sticky top-0 h-svh w-40 shrink-0 pt-[calc(var(--shell-top)-0.375rem)] pb-(--shell-bottom) sm:pt-[calc(var(--shell-top)-0.25rem)] pl-2 md:pl-4 sm:w-52 md:w-(--sidebar-width)"
 			>
 				<SidebarContent className="overflow-hidden">
-					<SidebarGroup className="min-h-0">
+					<SidebarGroup className="min-h-0 py-0">
 						<SidebarMenu className="min-h-0">
 							<SidebarMenuItem className="shrink-0">
 								<SidebarMenuButton asChild isActive={section === "me"}>
@@ -230,7 +251,7 @@ export function KnowledgeShell({
 									</Link>
 								</SidebarMenuButton>
 								{section === "projects" ? (
-									<SidebarMenuSub className={sectionSubMenuClass}>
+									<SidebarMenuSub ref={trackScrollEdges} className={sectionSubMenuClass}>
 										{projects.map((project) => (
 											<SidebarMenuSubItem key={project.slug}>
 												<TitleLink
@@ -251,7 +272,10 @@ export function KnowledgeShell({
 									</Link>
 								</SidebarMenuButton>
 								{section === "wiki" ? (
-									<SidebarMenuSub className={sectionSubMenuClass}>
+									<SidebarMenuSub
+										ref={trackScrollEdges}
+										className={cn(sectionSubMenuClass, "scroll-fade-bottom-only")}
+									>
 										{categories.map((category) => {
 											return (
 												<Collapsible
@@ -302,10 +326,12 @@ export function KnowledgeShell({
 						</SidebarMenu>
 					</SidebarGroup>
 				</SidebarContent>
-				<SidebarFooter>
+				{/* py-0: list fades straight into the links; last link's box ends exactly --shell-bottom from the viewport, level with Sign Out. */}
+				<SidebarFooter className="px-2 py-0">
+					{/* Row on md+; stacks below md, where the root font scales down. */}
 					<nav
 						aria-label="Social links"
-						className="flex flex-col items-start gap-1 text-sm sm:text-base"
+						className="flex flex-col items-start gap-1 text-sm sm:text-base md:flex-row md:items-center"
 					>
 						{socialLinks.map((link) => (
 							<a

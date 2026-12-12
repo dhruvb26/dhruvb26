@@ -19,7 +19,7 @@ export function LabControls({ showHome = true }: { showHome?: boolean }) {
 	if (!mounted) return null;
 
 	return (
-		<div className="fixed bottom-8 right-6 z-50 flex items-center gap-4 lg:bottom-12">
+		<div className="fixed right-6 bottom-(--shell-bottom) z-50 flex items-center gap-4 [&>button]:h-8">
 			{showHome && (
 				<button
 					type="button"
