@@ -200,13 +200,28 @@ export async function getWikiSlugs(): Promise<string[]> {
 		.filter((slug) => !HIDDEN_WIKI_SLUGS.has(slug));
 }
 
-export function processWikiLinks(content: string, availableSlugs: ReadonlySet<string>): string {
+export async function getWikiTitles(): Promise<Record<string, string>> {
+	"use cache";
+	cacheLife("max");
+	cacheTag("wiki");
+
+	const slugs = await getWikiSlugs();
+	const titles = await Promise.all(slugs.map((slug) => readArticleTitle(slug)));
+	return Object.fromEntries(slugs.map((slug, i) => [slug, titles[i]]));
+}
+
+/** Turns [[slug]] into a link labelled with the target's title; unknown slugs become plain text. */
+export function processWikiLinks(
+	content: string,
+	titles: Readonly<Record<string, string>>,
+): string {
 	return content.replace(
 		/\[\[([^|\]]+?)(?:\|([^\]]+))?\]\]/g,
 		(_, slugPart: string, alias?: string) => {
 			const slug = slugPart.trim();
-			const label = alias?.trim() ?? slug.replaceAll("-", " ");
-			return availableSlugs.has(slug) ? `[${label}](/me/wiki/${slug})` : label;
+			const title = Object.hasOwn(titles, slug) ? titles[slug] : undefined;
+			const label = alias?.trim() ?? title ?? slug.replaceAll("-", " ");
+			return title ? `[${label}](/me/wiki/${slug})` : label;
 		},
 	);
 }
