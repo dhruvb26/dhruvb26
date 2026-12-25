@@ -1,0 +1,14 @@
+{
+	"name": "pitkings",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Pitkings: a ring-out arena brawler, plus the workboard it is designed on.",
+	"workspaces": ["game", "board"],
+	"scripts": {
+		"dev:game": "bun --filter @pitkings/game dev",
+		"dev:board": "bun --filter @pitkings/board dev",
+		"build": "bun --filter '@pitkings/*' build",
+		"typecheck": "bun --filter '@pitkings/*' typecheck",
+		"check": "biome check ."
+	}
+}

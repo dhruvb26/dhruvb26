@@ -1,0 +1,286 @@
+.stage {
+	position: fixed;
+	inset: 0;
+	touch-action: none;
+}
+
+.backdrop {
+	position: absolute;
+	inset: 0;
+	background-image: radial-gradient(circle, var(--dot) 1.1px, transparent 1.6px);
+}
+
+/* No will-change here: it would freeze the cards as a picture and blur them when zoomed. */
+.world {
+	position: absolute;
+	left: 0;
+	top: 0;
+	transform-origin: 0 0;
+}
+
+.marquee {
+	position: absolute;
+	border: 1px solid var(--indigo);
+	border-radius: 2px;
+	background: rgb(58 47 194 / 0.08);
+	pointer-events: none;
+}
+
+/* ---------- arrows and ink ---------- */
+
+.vectors {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+
+.vectors .hit {
+	stroke: transparent;
+	pointer-events: stroke;
+}
+
+.arrow {
+	stroke: var(--indigo);
+}
+
+.link.is-selected .arrow {
+	stroke: var(--magenta);
+}
+
+.link:hover .hit {
+	stroke: rgb(58 47 194 / 0.1);
+}
+
+.link.is-selected .hit {
+	stroke: rgb(194 24 91 / 0.12);
+}
+
+.ink .stroke {
+	fill: var(--magenta);
+}
+
+.ink.by-agent .stroke {
+	fill: var(--indigo);
+}
+
+.ink .halo {
+	stroke: rgb(58 47 194 / 0.22);
+	stroke-width: 12;
+}
+
+.ink.is-answered .stroke {
+	opacity: 0.5;
+}
+
+/* Other tools draw over arrows and ink; only Select picks them up. */
+.stage:not([data-tool="select"]) .hit {
+	pointer-events: none;
+}
+
+/* ---------- cards ---------- */
+
+.card {
+	position: absolute;
+	border-radius: 10px;
+}
+
+/* --px is one on-screen pixel, so these stay the same size at every zoom. */
+.card::before {
+	content: "";
+	position: absolute;
+	inset: calc(-4 * var(--px));
+	border-radius: calc(9px + 4 * var(--px));
+	pointer-events: none;
+}
+
+@media (hover: hover) {
+	.stage[data-tool="select"] .card:not(.is-selected):hover::before {
+		box-shadow: 0 0 0 calc(1.5 * var(--px)) rgb(58 47 194 / 0.3);
+	}
+}
+
+.card.is-selected::before,
+.stage[data-tool] .card.is-target::before {
+	box-shadow: 0 0 0 calc(2 * var(--px)) var(--indigo);
+}
+
+.grip {
+	position: absolute;
+	right: calc(-10 * var(--px));
+	bottom: calc(-10 * var(--px));
+	width: calc(12 * var(--px));
+	height: calc(12 * var(--px));
+	border: calc(2 * var(--px)) solid var(--indigo);
+	border-radius: calc(4 * var(--px));
+	background: #fff;
+	cursor: nwse-resize;
+}
+
+/* A larger invisible target around the small square. */
+.grip::before {
+	content: "";
+	position: absolute;
+	inset: calc(-14 * var(--px));
+}
+
+.note {
+	border-radius: 10px;
+}
+
+.note-text {
+	min-height: 1.15em;
+	outline: none;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.note-text[contenteditable] {
+	cursor: text;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.note.by-you {
+	padding: 11px 16px 13px;
+	border: 2px solid var(--magenta);
+	background: var(--pink);
+	box-shadow: 2px 3px 0 rgb(194 24 91 / 0.16);
+	color: var(--magenta-deep);
+	font: 600 25px / 1.15 var(--hand);
+}
+
+.note.by-you.is-answered {
+	border-style: dashed;
+	border-color: rgb(194 24 91 / 0.6);
+	background: rgb(251 221 231 / 0.65);
+	box-shadow: none;
+	color: rgb(168 15 75 / 0.75);
+}
+
+.note.by-agent {
+	position: relative;
+	padding: 13px 34px 14px 16px;
+	border: 1px solid var(--lavender-edge);
+	background: var(--lavender);
+	box-shadow: 0 1px 3px rgb(27 27 47 / 0.07);
+	font-size: 14.5px;
+	line-height: 1.5;
+}
+
+.note.by-agent::after {
+	content: "✦";
+	position: absolute;
+	right: 12px;
+	top: 11px;
+	color: var(--indigo);
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+/* Text that sits straight on the board fades out the dots right behind it. */
+.title,
+.image figcaption {
+	text-shadow:
+		0 0 3px var(--canvas),
+		0 0 3px var(--canvas),
+		0 0 5px var(--canvas),
+		0 0 5px var(--canvas);
+}
+
+.title {
+	font: 600 30px / 1.15 var(--sans);
+	letter-spacing: -0.02em;
+	white-space: nowrap;
+}
+
+.title small {
+	display: block;
+	margin-top: 5px;
+	color: var(--muted);
+	font: 500 14px / 1.4 var(--sans);
+	letter-spacing: 0;
+}
+
+.image {
+	position: relative;
+	margin: 0;
+}
+
+.image .picture {
+	position: relative;
+	overflow: hidden;
+	border-radius: 6px;
+	background: #d9d5cb;
+	box-shadow: 0 1px 4px rgb(27 27 47 / 0.16);
+}
+
+.image img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	pointer-events: none;
+}
+
+.image.is-pixel img {
+	image-rendering: pixelated;
+	object-fit: contain;
+}
+
+.image figcaption {
+	margin-top: 8px;
+	color: var(--muted);
+	font-size: 13.5px;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.image.by-agent figcaption::before {
+	content: "✦ ";
+	color: var(--indigo);
+}
+
+.image.is-picked .picture {
+	outline: 3px solid var(--magenta);
+	outline-offset: 3px;
+}
+
+.image .badge {
+	position: absolute;
+	right: -14px;
+	top: -14px;
+	display: grid;
+	width: 26px;
+	height: 26px;
+	place-items: center;
+	border: 2px solid var(--canvas);
+	border-radius: 50%;
+	background: var(--magenta);
+	color: #fff;
+	font: 600 14px / 1 var(--sans);
+}
+
+.image.is-crossed img {
+	opacity: 0.45;
+	filter: saturate(0.4);
+}
+
+.image .cross {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.image .cross path {
+	fill: none;
+	stroke: var(--red);
+	stroke-width: 4;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}

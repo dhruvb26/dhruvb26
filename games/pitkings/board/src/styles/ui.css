@@ -1,0 +1,277 @@
+.panel {
+	position: fixed;
+	z-index: 1;
+	border-radius: 12px;
+	background: var(--panel);
+	box-shadow: var(--panel-shadow);
+}
+
+button {
+	display: grid;
+	min-width: 38px;
+	height: 38px;
+	padding: 0 9px;
+	place-items: center;
+	border: 0;
+	border-radius: 8px;
+	background: none;
+	color: var(--ink);
+	cursor: pointer;
+	font: 500 13px var(--sans);
+}
+
+button:hover {
+	background: var(--panel-hover);
+}
+
+button:active {
+	background: #e7e4db;
+}
+
+button:focus-visible {
+	outline: 2px solid var(--indigo);
+	outline-offset: -2px;
+}
+
+button:disabled {
+	background: none;
+	color: #b9b6ad;
+	cursor: default;
+}
+
+button.danger {
+	color: #c62828;
+}
+
+.icon {
+	width: 20px;
+	height: 20px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.header {
+	left: 12px;
+	top: 12px;
+	display: flex;
+	max-width: calc(100vw - 24px);
+	height: 44px;
+	align-items: center;
+	gap: 10px;
+	padding: 0 12px 0 9px;
+	color: var(--muted);
+	font-size: 13px;
+	white-space: nowrap;
+}
+
+.header h1 {
+	margin: 0;
+	color: var(--ink);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.logo {
+	display: grid;
+	width: 26px;
+	height: 26px;
+	flex: none;
+	place-items: center;
+	border-radius: 7px;
+	background: var(--ink);
+}
+
+.logo-mark {
+	width: 14px;
+	height: 14px;
+	fill: none;
+	stroke: #fff;
+	stroke-width: 1.6;
+}
+
+.status {
+	overflow: hidden;
+	padding: 3px 9px;
+	border-radius: 99px;
+	background: var(--panel-hover);
+	font-size: 12px;
+	text-overflow: ellipsis;
+}
+
+.status.is-warning {
+	background: #fde8c8;
+	color: #7a4b00;
+}
+
+.help {
+	right: 12px;
+	top: 12px;
+	max-width: 262px;
+	padding: 10px 14px;
+	color: var(--muted);
+	font-size: 12px;
+	line-height: 1.5;
+	pointer-events: none;
+}
+
+.help b {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.empty {
+	position: fixed;
+	left: 50%;
+	top: 45%;
+	width: min(320px, calc(100vw - 48px));
+	transform: translate(-50%, -50%);
+	color: var(--muted);
+	font-size: 14px;
+	line-height: 1.5;
+	pointer-events: none;
+	text-align: center;
+}
+
+.empty p {
+	margin: 0;
+}
+
+.empty .empty-title {
+	margin-bottom: 4px;
+	color: var(--magenta-deep);
+	font: 600 32px / 1.2 var(--hand);
+}
+
+.toolbar {
+	left: 50%;
+	bottom: 12px;
+	display: flex;
+	gap: 2px;
+	padding: 5px;
+	transform: translateX(-50%);
+}
+
+.toolbar [data-tool="pen"] {
+	color: var(--magenta);
+}
+
+.toolbar [aria-pressed="true"] {
+	background: var(--indigo-soft);
+	color: var(--indigo);
+}
+
+.separator {
+	width: 1px;
+	margin: 7px 4px;
+	background: #e4e1d9;
+}
+
+.zoom {
+	right: 12px;
+	bottom: 12px;
+	display: flex;
+	width: 168px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 5px;
+}
+
+.zoom-level {
+	flex: 1;
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.minimap {
+	right: 12px;
+	bottom: 68px;
+	width: 168px;
+	height: 104px;
+	overflow: hidden;
+}
+
+.minimap canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: pointer;
+	touch-action: none;
+}
+
+.context-bar {
+	z-index: 2;
+	display: flex;
+	gap: 2px;
+	padding: 4px;
+	white-space: nowrap;
+}
+
+@media (max-width: 1080px) {
+	.help {
+		display: none;
+	}
+}
+
+/* Phones: fingers need bigger buttons, and the map would cover the board. */
+@media (max-width: 720px) {
+	button {
+		min-width: 42px;
+		height: 42px;
+	}
+
+	.header {
+		left: 8px;
+		top: 8px;
+		max-width: calc(100vw - 16px);
+		font-size: 12px;
+	}
+
+	.minimap {
+		display: none;
+	}
+
+	.toolbar {
+		bottom: 8px;
+		gap: 0;
+		padding: 4px;
+	}
+
+	.toolbar button {
+		min-width: 40px;
+		padding: 0;
+	}
+
+	.separator {
+		margin: 8px 2px;
+	}
+
+	.zoom {
+		right: 8px;
+		bottom: 66px;
+	}
+}
+
+/* Leaves room for the whole status text. */
+@media (max-width: 440px) {
+	.logo {
+		display: none;
+	}
+
+	.header {
+		gap: 8px;
+		padding: 0 8px 0 13px;
+	}
+
+	.counts,
+	.status {
+		font-size: 11.5px;
+	}
+
+	.status {
+		padding: 3px 7px;
+	}
+}
