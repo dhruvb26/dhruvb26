@@ -1,0 +1,79 @@
+/* On-screen controls. The settings preview shows the same thing at --unit scale. */
+.touch {
+	--unit: 1px;
+	--edge: calc(20 * var(--unit));
+	--button: calc(76 * var(--button-scale) * var(--unit));
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+}
+
+.stick,
+.touch-button {
+	position: absolute;
+	bottom: var(--edge);
+	border-radius: 50%;
+	pointer-events: auto;
+	touch-action: none;
+}
+
+.stick {
+	left: var(--edge);
+	display: grid;
+	place-items: center;
+	width: calc(132 * var(--unit));
+	height: calc(132 * var(--unit));
+	border: 2px solid var(--text);
+	background: rgb(10 10 10 / 45%);
+}
+
+.nub {
+	width: calc(48 * var(--unit));
+	height: calc(48 * var(--unit));
+	border-radius: 50%;
+	background: var(--text);
+}
+
+.touch-button {
+	width: var(--button);
+	height: var(--button);
+	padding: 0;
+	border: 2px solid var(--text);
+	background: rgb(10 10 10 / 45%);
+	color: var(--text);
+	font-size: calc(var(--button) * 0.32);
+	font-weight: 700;
+}
+
+.touch-button[data-button="a"] {
+	right: calc(var(--edge) + var(--button) + 8 * var(--unit));
+	border-color: var(--accent);
+	background: var(--accent);
+}
+
+.touch-button[data-button="b"] {
+	right: var(--edge);
+	bottom: calc(var(--edge) + var(--button) * 0.7);
+}
+
+.touch-button:active {
+	border-color: var(--text);
+	background: var(--text);
+	color: var(--panel);
+}
+
+/* Stick on the right: everything swaps sides. */
+.touch[data-stick="right"] .stick {
+	right: var(--edge);
+	left: auto;
+}
+
+.touch[data-stick="right"] [data-button="a"] {
+	right: auto;
+	left: calc(var(--edge) + var(--button) + 8 * var(--unit));
+}
+
+.touch[data-stick="right"] [data-button="b"] {
+	right: auto;
+	left: var(--edge);
+}
