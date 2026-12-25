@@ -27,7 +27,7 @@ const components: Components = {
 		</h5>
 	),
 	p: ({ children, node: _node, ...props }) => (
-		<p className="text-sm leading-7 text-muted-foreground" {...props}>
+		<p className="text-sm leading-7 text-body" {...props}>
 			{children}
 		</p>
 	),
@@ -45,16 +45,13 @@ const components: Components = {
 		);
 	},
 	ul: ({ children, node: _node, ...props }) => (
-		<ul
-			className="ml-5 list-disc space-y-2 text-sm text-muted-foreground marker:text-foreground/40"
-			{...props}
-		>
+		<ul className="ml-5 list-disc space-y-2 text-sm text-body marker:text-foreground/40" {...props}>
 			{children}
 		</ul>
 	),
 	ol: ({ children, node: _node, ...props }) => (
 		<ol
-			className="ml-5 list-decimal space-y-2 text-sm text-muted-foreground marker:text-foreground/40"
+			className="ml-5 list-decimal space-y-2 text-sm text-body marker:text-foreground/40"
 			{...props}
 		>
 			{children}
@@ -66,7 +63,7 @@ const components: Components = {
 		</li>
 	),
 	blockquote: ({ children, node: _node, ...props }) => (
-		<blockquote className="border-l-2 border-link/40 pl-5 text-muted-foreground italic" {...props}>
+		<blockquote className="border-l-2 border-link/40 pl-5 text-body italic" {...props}>
 			{children}
 		</blockquote>
 	),
@@ -104,7 +101,7 @@ const components: Components = {
 		</thead>
 	),
 	tbody: ({ children, node: _node, ...props }) => (
-		<tbody className="divide-y divide-border text-muted-foreground" {...props}>
+		<tbody className="divide-y divide-border text-body" {...props}>
 			{children}
 		</tbody>
 	),

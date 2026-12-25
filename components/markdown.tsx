@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 
 // Article subheadings match sidebar sub-item text (text-sm).
 export const markdownHeadingClassNames = {
-	h1: "text-sm font-medium",
-	h2: "text-sm font-medium",
-	h3: "text-sm font-medium",
-	h4: "text-sm font-medium",
+	h1: "text-sm font-medium text-heading",
+	h2: "text-sm font-medium text-heading",
+	h3: "text-sm font-medium text-heading",
+	h4: "text-sm font-medium text-heading",
 } as const;
 
 function isLink(child: React.ReactNode): boolean {
@@ -133,7 +133,7 @@ function getComponents(variant: "default" | "wiki"): Components {
 		p: ({ children, node: _node, ...props }) => {
 			if (variant === "wiki") {
 				return (
-					<p className="text-sm leading-7 text-muted-foreground" {...props}>
+					<p className="text-sm leading-7 text-body" {...props}>
 						{children}
 					</p>
 				);
@@ -141,13 +141,13 @@ function getComponents(variant: "default" | "wiki"): Components {
 			const { body, links } = splitTrailingLinks(children);
 			if (links.length === 0) {
 				return (
-					<p className="text-sm text-muted-foreground leading-relaxed" {...props}>
+					<p className="text-sm text-body leading-relaxed" {...props}>
 						{children}
 					</p>
 				);
 			}
 			return (
-				<div className="text-sm text-muted-foreground leading-relaxed">
+				<div className="text-sm text-body leading-relaxed">
 					<p>{body}</p>
 					<span className="inline-flex flex-wrap gap-1.5 mt-2">
 						{links.map((link) => {
@@ -169,12 +169,12 @@ function getComponents(variant: "default" | "wiki"): Components {
 			</InlineLink>
 		),
 		ul: ({ children, node: _node, ...props }) => (
-			<ul className="list-disc pl-6 text-muted-foreground space-y-1" {...props}>
+			<ul className="list-disc pl-6 text-body space-y-1" {...props}>
 				{children}
 			</ul>
 		),
 		ol: ({ children, node: _node, ...props }) => (
-			<ol className="list-decimal pl-6 text-muted-foreground space-y-1" {...props}>
+			<ol className="list-decimal pl-6 text-body space-y-1" {...props}>
 				{children}
 			</ol>
 		),
@@ -184,7 +184,7 @@ function getComponents(variant: "default" | "wiki"): Components {
 			</li>
 		),
 		blockquote: ({ children, node: _node, ...props }) => (
-			<blockquote className="border-l-2 border-border pl-4 text-muted-foreground italic" {...props}>
+			<blockquote className="border-l-2 border-border pl-4 text-body italic" {...props}>
 				{children}
 			</blockquote>
 		),
@@ -245,7 +245,7 @@ function getComponents(variant: "default" | "wiki"): Components {
 			</th>
 		),
 		td: ({ children, node: _node, ...props }) => (
-			<td className="px-3 py-2 text-muted-foreground" {...props}>
+			<td className="px-3 py-2 text-body" {...props}>
 				{children}
 			</td>
 		),

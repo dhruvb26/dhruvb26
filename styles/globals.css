@@ -30,6 +30,8 @@
 	--color-link: var(--link);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-accent: var(--accent);
+	--color-heading: var(--heading);
+	--color-body: var(--body);
 	--color-muted-foreground: var(--muted-foreground);
 	--color-muted: var(--muted);
 	--color-secondary-foreground: var(--secondary-foreground);
@@ -62,6 +64,9 @@
 	--secondary-foreground: oklch(0.21 0.006 285.885);
 	--muted: oklch(0.97 0 0);
 	--muted-foreground: oklch(0.556 0 0);
+	/* Article text: headings, then prose. Subtitles and navigation use muted-foreground. */
+	--heading: oklch(0.145 0 0);
+	--body: #4a4a4a;
 	--accent: oklch(0.97 0 0);
 	--accent-foreground: oklch(0.546 0.245 262.881);
 	--destructive: oklch(0.577 0.245 27.325);
@@ -100,6 +105,8 @@
 	--secondary-foreground: #ebeae8;
 	--muted: #262626;
 	--muted-foreground: #a39e98;
+	--heading: #ffffff;
+	--body: #d0cdc9;
 	--accent: #262626;
 	--accent-foreground: var(--link);
 	--destructive: #f7705c;
