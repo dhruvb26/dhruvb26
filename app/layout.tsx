@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import localFont from "next/font/local";
 import { Suspense } from "react";
 import "@/styles/globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -14,13 +13,6 @@ import { Toaster } from "@/components/ui/sonner";
 const inter = Inter({
 	subsets: ["latin"],
 	variable: "--font-inter",
-	display: "swap",
-});
-
-const departureMono = localFont({
-	src: "../public/fonts/departure-mono.woff2",
-	variable: "--font-departure-mono",
-	weight: "400",
 	display: "swap",
 });
 
@@ -54,7 +46,7 @@ export default function RootLayout({
 		<html
 			lang="en"
 			suppressHydrationWarning
-			className={`h-full antialiased font-sans ${inter.variable} ${departureMono.variable}`}
+			className={`h-full antialiased font-sans ${inter.variable}`}
 		>
 			<body className="min-h-full flex flex-col">
 				<ThemeProvider attribute="class" forcedTheme="light" disableTransitionOnChange>
