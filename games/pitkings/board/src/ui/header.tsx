@@ -2,7 +2,7 @@ import { isOpenMark } from "../model/items";
 import { useBoard } from "../state/board";
 import { LogoIcon } from "./icons";
 
-const BOARD_NAME = "pitkings";
+const BOARD_NAME = "rimfall";
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 

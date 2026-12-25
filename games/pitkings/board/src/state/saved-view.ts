@@ -1,6 +1,7 @@
 import type { View } from "../model/view";
 
-const STORAGE_KEY = "wb-view";
+/** Change this to have every browser open at the "now" area once more. */
+const STORAGE_KEY = "wb-view-now";
 
 function isView(value: unknown): value is View {
 	if (typeof value !== "object" || value === null) return false;

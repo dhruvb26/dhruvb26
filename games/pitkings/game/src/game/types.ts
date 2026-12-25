@@ -10,10 +10,8 @@ export interface Position extends Vec {
 	z: number;
 }
 
-export type CharacterId = "minar" | "lattu";
-
-/** A is tap-or-hold, B is instant. */
-export type MoveKind = "tap" | "hold" | "b";
+/** A is tap-or-hold, B is instant, special needs a full meter. */
+export type MoveKind = "tap" | "hold" | "b" | "special";
 
 export interface HitPower {
 	damage: number;
@@ -24,26 +22,19 @@ export interface HitPower {
 }
 
 export interface MoveInfo {
-	button: "A" | "B";
+	button: "A" | "B" | "E";
 	title: string;
 	caption: string;
 	cooldown: number;
 }
 
 export interface Character {
-	id: CharacterId;
 	name: string;
-	role: string;
 	weight: number;
 	speed: number;
 	radius: number;
 	holdAt: number;
-	chargeTime: number;
-	rootedWhileCharging: boolean;
-	canUseBInAir: boolean;
 	moves: Record<MoveKind, MoveInfo>;
-	/** [button, move, what it does] rows for the fighter select screen. */
-	moveList: [string, string, string][];
 }
 
 /** One frame of intent, whoever it comes from. Directions are in world space, length 0..1. */
@@ -52,6 +43,7 @@ export interface Input {
 	moveY: number;
 	a: boolean;
 	b: boolean;
+	special: boolean;
 }
 
 export interface Dash {
@@ -105,6 +97,10 @@ export interface Fighter extends Position {
 	/** Cooldowns for the two buttons. */
 	cdA: number;
 	cdB: number;
+	/** Super meter, 0..1. Exactly 1 means ready. */
+	special: number;
+	/** Seconds left planted on the spot while calling the dragon. */
+	summoning: number;
 	charging: boolean;
 	/** Seconds A has been held for the current charge. */
 	charge: number;
@@ -118,6 +114,7 @@ export interface Fighter extends Position {
 	input: Input;
 	previousA: boolean;
 	previousB: boolean;
+	previousSpecial: boolean;
 	bot: BotMemory;
 
 	/** Animation hints: walked distance, hit flash countdown, and the move that fired last. */
@@ -126,16 +123,7 @@ export interface Fighter extends Position {
 	lastMove: { kind: MoveKind; at: number } | null;
 }
 
-/** A standing block tower. */
-export interface Stack extends Vec {
-	radius: number;
-	life: number;
-	owner: Fighter;
-	hp: number;
-	hitFlash: number;
-}
-
-export type ShotKind = "top" | "ripcord" | "stack";
+export type ShotKind = "bolt" | "cord";
 
 export interface Shot extends Vec {
 	kind: ShotKind;
@@ -148,18 +136,22 @@ export interface Shot extends Vec {
 	power: HitPower;
 }
 
-/** An expanding shockwave drawn on the floor. */
-export interface Ring extends Vec {
-	radiusFrom: number;
-	radiusTo: number;
-	age: number;
-	life: number;
-	arcDeg: number;
+/** The super: a spirit that rushes along a winding path through its caster. See engine/dragon.ts. */
+export interface Dragon extends Vec {
+	owner: Fighter;
+	/** Unit direction of the sweep. `x` and `y` are where the caster stood. */
 	aimX: number;
 	aimY: number;
+	/** Which way the path bends first. */
+	bend: 1 | -1;
+	/** Metres between the points where the path crosses its own middle line. */
+	stride: number;
+	/** Seconds since it was called; it sets off once the wind-up is over. */
+	age: number;
+	hit: boolean;
 }
 
-export type ParticleKind = "impact" | "hit" | "debris" | "shot" | "dust";
+export type ParticleKind = "impact" | "hit" | "shot" | "dust";
 
 export interface Particle extends Position {
 	kind: ParticleKind;
@@ -177,17 +169,24 @@ export interface FloatingText extends Position {
 	kind: "hit" | "ringOut";
 }
 
+/** Something for the crowd to jump up for. It spreads outward from where it happened. */
+export interface Cheer extends Vec {
+	kind: "hit" | "ringOut";
+	age: number;
+}
+
 export type RivalMode = "still" | "spar";
 
 export interface World {
 	/** Seconds, always advancing (also during hit-freeze and behind menus). */
 	time: number;
 	fighters: [Fighter, Fighter];
-	stacks: Stack[];
 	shots: Shot[];
-	rings: Ring[];
+	dragons: Dragon[];
 	particles: Particle[];
 	texts: FloatingText[];
+	/** What the audience is currently excited about. */
+	cheers: Cheer[];
 	/** Hit-stop countdown: the fight pauses, effects keep moving. */
 	freeze: number;
 	shake: number;

@@ -1,50 +1,51 @@
 import { useEffect, useRef } from "react";
-import { NARROW_SCREEN, useGameStore } from "../store";
-import { EndScreen } from "./end-screen";
-import { FighterSelect } from "./fighter-select";
-import { MatchHud } from "./match-hud";
-import { PauseScreen } from "./pause-screen";
-import { PracticeRoom } from "./practice-room";
-import { SettingsScreen } from "./settings-screen";
-import { StartScreen } from "./start-screen";
+import { type Settings, useSettings } from "../settings";
 import { TouchControls } from "./touch-controls";
-import { useGame, useSyncGame } from "./use-game";
-import { useMediaQuery } from "./use-media-query";
+import { useGame } from "./use-game";
+import { useTouch } from "./use-touch";
 
+const MATCH = { practice: false, rivalMode: "spar" } as const;
+
+/** Just the fight: it starts with the page and starts over whenever somebody has won. */
 export function App() {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const game = useGame(canvas);
-	useSyncGame(game, useMediaQuery(NARROW_SCREEN));
-	const { screen, practice, touch, enableTouch, pause } = useGameStore();
-	const isPlaying = screen === "playing";
-	const showsMatch = isPlaying || screen === "paused" || screen === "ended";
+	const touch = useTouch();
+	useCameraChoice();
 
 	useEffect(() => {
-		window.addEventListener("touchstart", enableTouch, { once: true });
-		return () => window.removeEventListener("touchstart", enableTouch);
-	}, [enableTouch]);
-
-	// Menus handle escape themselves.
-	useEffect(() => {
-		if (!isPlaying) return;
-		const onKey = (event: KeyboardEvent) => {
-			if (event.code === "Escape") pause();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [isPlaying, pause]);
+		if (!game) return;
+		game.setInsets({ top: 0, right: 0, bottom: 0 });
+		game.onMatchEnd = () => game.startMatch(MATCH);
+		game.startMatch(MATCH);
+	}, [game]);
 
 	return (
 		<>
 			<canvas ref={canvas} className="stage" />
-			{game && showsMatch && <MatchHud game={game} />}
-			{game && isPlaying && touch && <TouchControls controls={game.controls} />}
-			{game && isPlaying && practice && <PracticeRoom game={game} />}
-			{screen === "start" && <StartScreen />}
-			{screen === "select" && <FighterSelect />}
-			{screen === "paused" && <PauseScreen />}
-			{screen === "ended" && <EndScreen />}
-			{screen === "settings" && <SettingsScreen />}
+			{game && touch && <TouchControls game={game} />}
 		</>
 	);
+}
+
+const CAMERA_KEYS: Record<string, Settings["camera"]> = {
+	Digit1: "close",
+	Digit2: "normal",
+	Digit3: "wide",
+};
+
+/** Keys 1, 2 and 3 step the camera back, and so does `?cam=wide`. The choice is remembered. */
+function useCameraChoice(): void {
+	const change = useSettings((settings) => settings.change);
+	useEffect(() => {
+		const wanted = new URLSearchParams(window.location.search).get("cam");
+		const camera = Object.values(CAMERA_KEYS).find((name) => name === wanted);
+		if (camera) change({ camera });
+		const onKey = ({ code, ctrlKey, metaKey, altKey }: KeyboardEvent) => {
+			const chosen = CAMERA_KEYS[code];
+			if (chosen && !ctrlKey && !metaKey && !altKey) change({ camera: chosen });
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [change]);
 }

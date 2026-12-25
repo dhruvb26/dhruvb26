@@ -7,19 +7,16 @@ import { createWorld, idleInput } from "./engine/world";
 import { Controls } from "./input/controls";
 import { DoubleTapCharge } from "./input/double-tap";
 import { Renderer } from "./render/renderer";
-import type { Viewport } from "./render/view";
-import { rivalOf } from "./rules";
-import type { CharacterId, Input, RivalMode, World } from "./types";
+import type { Insets, Viewport } from "./render/view";
+import type { Input, RivalMode, World } from "./types";
 
 export interface MatchSetup {
-	player: CharacterId;
 	practice: boolean;
 	rivalMode: RivalMode;
 }
 
 export interface MatchResult {
 	won: boolean;
-	winner: CharacterId;
 	livesLeft: number;
 }
 
@@ -27,8 +24,10 @@ export interface MatchResult {
 export interface GameOptions {
 	holdToCharge: boolean;
 	vibration: boolean;
-	/** CSS pixels per art pixel, or "auto" to fill the screen with the arena. */
+	/** CSS pixels per art pixel, or "auto" to let the camera setting decide. */
 	pixelScale: "auto" | 2 | 3 | 4;
+	/** How much of the colosseum is on screen. */
+	camera: "close" | "normal" | "wide";
 	screenShake: boolean;
 	reduceFlashes: boolean;
 }
@@ -53,11 +52,12 @@ export class Game {
 		holdToCharge: true,
 		vibration: true,
 		pixelScale: "auto",
+		camera: "normal",
 		screenShake: true,
 		reduceFlashes: false,
 	};
 	private paused = false;
-	private insetRight = 0;
+	private insets: Insets = { top: 52, right: 0, bottom: 0 };
 	private frameRequest = 0;
 	private lastFrame = 0;
 	/** Simulation time owed but not yet stepped. */
@@ -83,19 +83,16 @@ export class Game {
 		this.controls.detach();
 	}
 
-	startMatch({ player, practice, rivalMode }: MatchSetup): void {
+	startMatch({ practice, rivalMode }: MatchSetup): void {
 		this.world = createWorld({
-			fighters: [
-				{ character: player, isBot: false },
-				{ character: rivalOf(player), isBot: true },
-			],
 			practice,
 			rivalMode,
+			fullMeters: new URLSearchParams(window.location.search).has("super"),
 			time: this.world.time,
 		});
 	}
 
-	/** Two bots spar behind the menu until someone picks a fighter. */
+	/** Two bots spar behind the menu until someone starts a match. */
 	startDemo(): void {
 		this.world = demoWorld(this.world.time);
 	}
@@ -111,10 +108,9 @@ export class Game {
 		this.controls.releaseAll();
 	}
 
-	/** Slide the arena left to make room for a side panel (CSS pixels). */
-	setInsetRight(pixels: number): void {
-		if (pixels === this.insetRight) return;
-		this.insetRight = pixels;
+	/** Tell the camera how much of each side the interface covers (CSS pixels). */
+	setInsets(insets: Insets): void {
+		this.insets = insets;
 		this.renderer?.resize(this.viewport());
 	}
 
@@ -133,7 +129,8 @@ export class Game {
 			width: this.isPreview ? clientWidth : window.innerWidth,
 			height: this.isPreview ? clientHeight : window.innerHeight,
 			pixelRatio: window.devicePixelRatio || 1,
-			insetRight: this.insetRight,
+			insets: this.insets,
+			camera: this.options.camera,
 			pixelScale: this.options.pixelScale,
 		};
 	}
@@ -177,19 +174,11 @@ export class Game {
 			this.startDemo();
 			return;
 		}
-		const { char, isBot, stocks } = world.winner;
-		this.onMatchEnd({ won: !isBot, winner: char.id, livesLeft: stocks });
+		const { isBot, stocks } = world.winner;
+		this.onMatchEnd({ won: !isBot, livesLeft: stocks });
 	}
 }
 
 const totalDamage = ({ fighters }: World) => fighters[0].dmg + fighters[1].dmg;
 
-function demoWorld(time: number): World {
-	return createWorld({
-		fighters: [
-			{ character: "minar", isBot: true },
-			{ character: "lattu", isBot: true },
-		],
-		time,
-	});
-}
+const demoWorld = (time: number) => createWorld({ demo: true, time });

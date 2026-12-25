@@ -1,18 +1,16 @@
-import type { FloatingText, Particle, ParticleKind, Ring } from "../types";
+import type { FloatingText, Particle, ParticleKind } from "../types";
 import { STAGE } from "./arena/stage";
 import { plotLine } from "./canvas";
-import { dot, type Frame, pixelRing, stageCorner, toScreen } from "./frame";
+import { dot, type Frame, toScreen } from "./frame";
 import { hash } from "./noise";
 import type { ColorName } from "./palette";
-import { ACROSS, SQUASH } from "./view";
 
 type Heat = [hot: ColorName, warm: ColorName, cool: ColorName];
 
 const PARTICLE_COLORS: Record<ParticleKind, Heat> = {
 	impact: ["w0", "d5", "d3"],
 	hit: ["d5", "g2", "d2"],
-	debris: ["k2", "k1", "k0"],
-	shot: ["w0", "v2", "v1"],
+	shot: ["w0", "f2", "f1"],
 	dust: ["a7", "a5", "a3"],
 };
 
@@ -24,51 +22,6 @@ export function drawParticle(frame: Frame, particle: Particle): void {
 	const tail = Math.max(1, pixels - 1);
 	dot(frame, x - (vx - vy) * 0.25, y - (vx + vy) * 0.12 + vz * 0.25, tail, tail, cool);
 	dot(frame, x, y, pixels, pixels, life > 0.3 ? hot : life > 0.14 ? warm : cool);
-}
-
-/** Smallest difference between two angles. */
-const angleBetween = (a: number, b: number) => {
-	const turn = Math.PI * 2;
-	return Math.abs(((((a - b) % turn) + turn * 1.5) % turn) - Math.PI);
-};
-
-export function drawShockRing(frame: Frame, ring: Ring): void {
-	const progress = ring.age / ring.life;
-	const eased = 1 - (1 - progress) ** 2;
-	const radius = ring.radiusFrom + (ring.radiusTo - ring.radiusFrom) * eased;
-	const [x, y] = toScreen(frame, ring);
-	const reach = radius * ACROSS;
-
-	// Angles are measured on the ground plane, so the drawn arc matches the rule exactly.
-	const middle = Math.atan2(ring.aimY + ring.aimX, ring.aimX - ring.aimY);
-	const halfArc = (ring.arcDeg * Math.PI) / 360;
-	const isFull = ring.arcDeg >= 360;
-	const inArc = (angle: number) => isFull || angleBetween(angle, middle) < halfArc;
-	const cool: ColorName = isFull ? "d2" : "d3";
-	const thickness = progress < 0.5 ? 4 : progress < 0.8 ? 3 : 2;
-	/** Breaks up into dashes as it fades. */
-	const breaking = (angle: number, i: number) =>
-		inArc(angle) && (progress < 0.55 || hash(i >> 2, 9) > (progress - 0.55) * 1.9);
-	const sparse = (angle: number, i: number) =>
-		inArc(angle) && hash(i >> 2, 8) > 0.35 + progress * 0.5;
-
-	pixelRing(frame, x, y, reach * 0.8, cool, 2, sparse);
-	pixelRing(frame, x, y + 2, reach + 1, "b1", thickness, breaking);
-	pixelRing(frame, x, y, reach * 0.92, "g2", thickness, breaking);
-	pixelRing(frame, x, y, reach, "w0", Math.max(1, thickness - 1), breaking);
-
-	// Sand kicked up along the front.
-	const grains = isFull ? 34 : 13;
-	const length = Math.round((1 - progress) * 6);
-	for (let i = 0; i < grains; i++) {
-		const angle = isFull
-			? (i / grains) * Math.PI * 2
-			: middle + (i / (grains - 1) - 0.5) * 2 * halfArc;
-		const outward = reach * (1.04 + hash(i, 10) * 0.16);
-		const grainX = x + Math.cos(angle) * outward;
-		const grainY = y + Math.sin(angle) * outward * SQUASH - length;
-		dot(frame, grainX, grainY, 1, length + 1, i % 3 ? "a5" : "a7");
-	}
 }
 
 /** The star that pops where a hit lands, for its first moments. */
@@ -101,22 +54,20 @@ export function drawHitStar(frame: Frame, text: FloatingText): void {
 	}
 }
 
-/** Dust drifting down through the beam of light painted in the picture. */
+/** Dust and pollen drifting across the sunny sand. */
 export function drawMotes(frame: Frame): void {
-	const { time } = frame.world;
-	const { left, top } = stageCorner(frame);
-	const count = 46;
+	const { view, world } = frame;
+	const { time } = world;
+	const count = 34;
 	for (let i = 0; i < count; i++) {
-		const life = (time * (0.025 + hash(i, 121) * 0.035) + hash(i, 122)) % 1;
-		const depth = life * 170;
-		// The beam is 146 px to either side at the top and narrows by a quarter on the way down.
-		const halfBeam = 146 - depth * 0.24;
-		const sway = Math.sin(time * 0.5 + i) * 6;
-		const x = STAGE.centreX - 16 + (hash(i, 123) * 2 - 1) * halfBeam + sway;
+		const life = (time * (0.03 + hash(i, 121) * 0.04) + hash(i, 122)) % 1;
 		const twinkle = Math.sin(life * Math.PI) * (0.6 + 0.4 * Math.sin(time * 2 + i * 1.7));
-		if (twinkle < 0.35) continue;
-		const isNear = i % 6 === 0;
-		const size = isNear ? 2 : 1;
-		dot(frame, left + x, top + depth, size, size, twinkle > 0.75 ? "a7" : "a5");
+		if (twinkle < 0.4) continue;
+		// The breeze blows them to the right, rising a little on the warm air.
+		const x = (hash(i, 123) * 1.3 - 0.8 + life * 0.5) * STAGE.radiusX;
+		const y = (hash(i, 124) * 1.8 - 0.8 - life * 0.25) * STAGE.radiusY;
+		const sway = Math.sin(time * 0.7 + i) * 5;
+		const size = i % 7 === 0 ? 2 : 1;
+		dot(frame, view.centreX + x, view.centreY + y + sway, size, size, twinkle > 0.75 ? "w0" : "a7");
 	}
 }

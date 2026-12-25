@@ -31,14 +31,19 @@ export function drawFloatingText(screen: Context2D, frame: Frame, text: Floating
 	screen.restore();
 }
 
-function drawNumber(screen: Context2D, text: string, x: number, y: number): void {
-	screen.font = HIT_FONT;
+/** Light text with a dark outline, so it reads on sand, stone and sky alike. */
+function drawOutlined(screen: Context2D, text: string, x: number, y: number, outline: number) {
 	screen.lineJoin = "round";
-	screen.lineWidth = 5;
+	screen.lineWidth = outline;
 	screen.strokeStyle = UI_COLORS.panel;
 	screen.fillStyle = UI_COLORS.text;
 	screen.strokeText(text, x, y);
 	screen.fillText(text, x, y);
+}
+
+function drawNumber(screen: Context2D, text: string, x: number, y: number): void {
+	screen.font = HIT_FONT;
+	drawOutlined(screen, text, x, y, 5);
 }
 
 function drawBanner(
@@ -50,15 +55,8 @@ function drawBanner(
 	screenHeight: number,
 ): void {
 	screen.font = BANNER_FONT;
-	const width = Math.ceil(screen.measureText(text).width) + 40;
-	const height = 60;
-	// Keep it on screen, below the status bar.
-	const left = Math.round(clamp(x - width / 2, 12, screenWidth - width - 12));
-	const top = Math.round(clamp(y - height / 2, 112, screenHeight - height - 60));
-	screen.fillStyle = UI_COLORS.border;
-	screen.fillRect(left, top, width, height);
-	screen.fillStyle = UI_COLORS.panel;
-	screen.fillRect(left + 1, top + 1, width - 2, height - 2);
-	screen.fillStyle = UI_COLORS.text;
-	screen.fillText(text, left + width / 2, top + height / 2);
+	const half = screen.measureText(text).width / 2 + 16;
+	// Keep it on screen, and above the touch controls.
+	const middle = clamp(x, half, screenWidth - half);
+	drawOutlined(screen, text, middle, clamp(y, 40, screenHeight * 0.7), 8);
 }

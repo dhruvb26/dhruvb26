@@ -38,6 +38,14 @@ export const itemBoxes = rememberLast((items, sizes) => {
 	return boxes;
 });
 
+/** Items with this id prefix make up the area about current work, where a first visit starts. */
+const NOW_PREFIX = "now-";
+
+export const nowBounds = rememberLast((items, sizes) => {
+	const boxes = [...itemBoxes(items, sizes)].filter(([id]) => id.startsWith(NOW_PREFIX));
+	return unionOf(boxes.map(([, box]) => box));
+});
+
 export const contentBounds = rememberLast((items, sizes) =>
 	unionOf(itemBoxes(items, sizes).values()),
 );

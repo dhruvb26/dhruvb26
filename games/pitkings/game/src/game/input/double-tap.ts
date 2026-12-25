@@ -19,7 +19,7 @@ export class DoubleTapCharge {
 		if (this.charging) {
 			const { charge, char, cdA } = fighter;
 			const interrupted = fighter.falling || fighter.stun > 0 || fighter.dead > 0;
-			const isFull = fighter.charging && charge >= char.holdAt + char.chargeTime;
+			const isFull = fighter.charging && charge > char.holdAt;
 			if (pressed || interrupted || isFull) {
 				this.charging = false;
 				return false;

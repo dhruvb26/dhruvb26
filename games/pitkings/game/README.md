@@ -1,11 +1,12 @@
-# Pitkings
+# Rimfall
 
-A pixel-art ring-out brawler, v0.1. Two fighters on a round sand stage above a dark pit: every hit adds damage, damage makes you fly further, and falling off costs one of three
-lives. You play Minar (heavy block tower) or Lattu (light spinner); a bot plays the other.
+A pixel-art ring-out brawler, v0.1. Two fighters meet on a round sand platform inside an overgrown
+Roman colosseum, on a sunny day in the 1600s. Every hit adds damage, damage makes you fly further, and
+falling off the rim costs one of three lives. The crowd notices. You play Vyre, a duelist who fights with spirit flame; a bot plays a grey-clad mirror of him.
 
 ## Run it
 
-From `games/pitkings/`:
+From `games/pitkings/` (the folder keeps the project's first name):
 
 ```sh
 bun install
@@ -24,11 +25,17 @@ from `file://`, because browsers refuse to load module scripts from there.
 | Move | WASD or arrows | left stick |
 | A (tap or hold) | J or Z | A |
 | B | K or X | B |
-| Pause | Esc | Pause button |
-| Menus | arrows or WASD, Enter, Esc | tap |
+| Super (full meter) | E, L or Shift | S |
+| Camera: close, normal, wide | 1, 2, 3 | |
 
-Settings (stick side, button size, hold to charge, vibration, pixel scale, shake, flashes) are in the
-main menu and the pause menu, and are saved on the device.
+The page opens straight into a match, and a finished match starts over by itself. There is no menu or
+status bar at the moment: the old interface is parked in `src/ui/_parked/` and `?ui=1` in the address
+brings it back, with the settings screen and the practice room. The game still reads the saved
+settings, so what you change there also counts without it.
+
+**Camera** has three distances: close follows the fight, normal shows the whole platform and the first
+stands (most of the platform on a phone), wide shows the colosseum and the city behind it. `?cam=wide` in
+the address picks one too.
 
 ## Where things are
 
@@ -42,48 +49,67 @@ src/
     engine/       pure simulation: step(world, input, dt). No DOM, no drawing
     input/        keyboard and touch, merged into one Input
     render/       canvas 2D drawing: camera, sprites, effects, lighting
-      arena/      the arena picture, its measurements, relit copies, braziers, column
-  ui/             React: menus, fighter select, pause, settings, status bar, touch, practice
-  settings.ts     saved preferences; the settings screen is generated from the list in here
-  store.ts        zustand: which screen is up and how the next match is set up
+      arena/      the colosseum, platform, crowd, column, sunlight and shadows
+  ui/             React: the page and the touch controls
+    _parked/      the old menus, settings, status bar and practice room (`?ui=1`)
+  settings.ts     saved preferences
   styles/         plain CSS
-  assets/         arena picture, fighter sheets and column (PNG)
+  assets/         platform, colosseum, crowd, fighter, dragon and column (PNG)
+tools/
+  colosseum/      paints the colosseum, the city and the crowd into src/assets
 ```
 
 - The simulation runs in fixed 1/60 s steps and the renderer blends between the last two, so the
   game plays the same at any refresh rate.
-- React never holds per-frame state. The status bar and practice strip sample the game
-  a few times a second.
+- React never holds per-frame state. What it shows of the game it samples a few times
+  a second.
 - There is no physics library: the game only needs circles pushing circles and one "are you still on
   the platform" test, which is `engine/collision.ts`.
 - `window.__game` exposes `fighters`, `keys` and `game` for the console.
 
+## The super: Spirit Dragon
+
+Dealing and taking damage charges it: a second ring at the feet fills and flames grow round the
+fighter, and a bright outline with two circling spirits means ready. Vyre then plants himself and a
+ghost dragon rushes along a winding path from behind him, through the rival and off the far edge.
+The path is marked on the sand for the whole wind-up: step out of it, or Flash Step as the head
+arrives. One dragon hits once. The path and the hit are in `engine/dragon.ts`, the picture in
+`render/draw-dragon.ts`, the charge in `render/draw-aura.ts`, the numbers in `rules.ts` under
+`special`. In practice the charge refills by itself, and `?super=1` in the address starts every
+match fully charged.
+
 ## Tuning
 
-Open Practice, move the sliders until it feels right, then copy the numbers into `rules.ts`. Slider
+Open `?ui=1`, choose Practice, move the sliders until it feels right, then copy the numbers into `rules.ts`. Slider
 changes last until you press Defaults or reload.
 
 ## Art
 
-- **Fighters** were made with [PixelLab](https://pixellab.ai) and cut to a fixed palette. Each sheet
-  has 8 standing facings, then rows for walk front, walk back, attack front and attack back.
-- **The arena** (`arena-pit.png`, 512 x 288) is a PixelLab image, drawn one image pixel to one art
-  pixel. `arena/stage.ts` holds the platform's outline as measured from it, and the world is scaled
-  so that the 7 m ring-out circle lands exactly on the outer kerb. To swap the picture, measure the
-  new outline and update that file (and the brazier positions in `arena/flames.ts`).
-- **The column** is a PixelLab image reduced to the colours in `render/palette.ts`; unknown colours
-  turn transparent.
-- **Light** is relit copies of the picture (shadows, the Topple dimming, its lit circle) and tinted
-  copies of the sprites, chosen by distance from the middle of the spotlight.
+- **Vyre** was made with [PixelLab](https://pixellab.ai) and cut to a fixed palette. The sheet has 8
+  standing facings, then rows for walk front, walk back, attack front and attack back. The rival uses
+  the same sheet, recoloured when it loads (`inRivalColours` in `render/sprites.ts`).
+- **The dragon** (`dragon.png`) is a head, one straight strip of body and a claw, also from PixelLab.
+  The strip is bent along the path slice by slice while it flies.
+- **The platform** (`platform.png`) is a PixelLab image. `arena/stage.ts` holds its outline as measured
+  from the picture, and the world is scaled so that the 7 m ring-out circle lands on the outer kerb. To
+  swap it, measure the new outline and update that file.
+- **The colosseum, the city and the crowd** are painted by our own script. Run
+  `bun tools/colosseum/paint.ts` in this folder after changing anything in `tools/colosseum/`. It
+  writes `colosseum.png`, `colosseum-near.png` (the stands in front of the platform), `crowd.png` and
+  `crowd-seats.json` (who sits where).
+- **The crowd** idles, and rises in a wave when a hit lands hard or someone falls. The reactions are the
+  table in `arena/crowd.ts`; the engine only notes the moment (`world.cheers`). With Reduce flashes on
+  they raise their arms without jumping.
+- **The column** is a PixelLab image repainted in the platform's travertine colours.
+- **Sunlight** comes from the upper left. `arena/light.ts` gives sprites their sunny edge and
+  `arena/shadows.ts` lays their silhouettes on the sand.
 - **Fonts** are Geist Mono and Geist Pixel, self-hosted from the `geist` package (OFL).
-- Everything is drawn at a whole-number zoom, and the camera follows the fight where the picture is
-  larger than the screen.
+- The zoom is a whole number, except for the wide camera on small screens (1.5 at 1280 x 760), where
+  the frame is enlarged and then shrunk smoothly so that all pixels keep one size.
 
 ## Not done yet
 
 - Two players, online or on one keyboard. The rival is always a bot.
-- Mirror matches.
 - Sound and music. The two volume settings are saved, but nothing plays yet.
-- Balance: in bot against bot, Minar wins most matches.
 - Gamepad support.
 - Automated tests.

@@ -1,4 +1,4 @@
-# Pitkings workboard
+# Rimfall workboard
 
 An infinite canvas that a person and an AI agent design the game on together. The person leaves
 pink handwritten notes, ink, picks and crosses; the agent answers with lavender notes and images.
@@ -39,8 +39,8 @@ curve into SVG paths of constant on-screen weight.
 One document per item, in the collection `items`:
 
 ```
-note  : { t:'note', by:'you'|'agent', x, y, w, text, open }
-title : { t:'title', by, x, y, text, sub }
+note  : { t:'note', by:'you'|'agent', x, y, w, text, open, ask? }
+title : { t:'title', by, x, y, text, sub, big? }
 img   : { t:'img', by, x, y, w, h, asset | src, caption, mark:'pick'|'x'|null, pixel }
 link  : { t:'link', a:<id>, b:<id> }
 ink   : { t:'ink', by, x, y, pts:[dx,dy,...], open }
@@ -51,6 +51,10 @@ read are skipped.
 
 ## For the agent
 
+- Current work lives in documents whose id starts with `now-`, at the top of the board. A browser's
+  first visit opens there; older rounds sit below.
+- `ask: true` on a note draws it as a question for the person; `big: true` makes a title an area
+  heading. Web addresses in notes become links.
 - Add an item by creating a document in `items` with any unique id and `by: 'agent'`. It appears at once.
 - Leave out `h` for notes: their height follows the text. Allow about 80 units between cards so
   arrows have room.
@@ -59,7 +63,7 @@ read are skipped.
 - A person's note or ink with `open` not `false` is waiting for an answer. Set `open: false` once it
   is answered.
 
-In a browser without the hosted database the board saves to `localStorage` (`wb-items`, `wb-view`).
+In a browser without the hosted database the board saves to `localStorage` (`wb-items`, `wb-view-now`).
 `window.__board` (`items`, `store.put/patch/del`, `fit`) is there for headless tests.
 
 ## Not done

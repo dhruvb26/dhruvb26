@@ -1,7 +1,7 @@
 import type { Point } from "../model/geometry";
-import { centerOn, fitTo, mixViews, type View, zoomAt } from "../model/view";
+import { centerOn, fitTo, mixViews, startAt, type View, zoomAt } from "../model/view";
 import { getBoard, setBoard } from "./board";
-import { contentBounds } from "./selectors";
+import { contentBounds, nowBounds } from "./selectors";
 
 const ANIMATION_MS = 280;
 
@@ -60,4 +60,12 @@ export function fitBoard({ isAnimated = true } = {}): void {
 	const target = bounds ? fitTo(bounds, screen) : { x: screen.w / 2, y: screen.h / 2, z: 1 };
 	if (isAnimated) animateTo(target);
 	else setView(target);
+}
+
+/** Where a first visit starts: the work in progress, or the whole board if there is none. */
+export function openBoard(): void {
+	const { items, sizes, screen } = getBoard();
+	const now = nowBounds(items, sizes);
+	if (now) setView(startAt(now, screen));
+	else fitBoard({ isAnimated: false });
 }

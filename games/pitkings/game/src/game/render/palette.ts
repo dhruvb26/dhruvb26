@@ -47,10 +47,13 @@ export const PALETTE = {
 	g0: "#9a5a2a",
 	g1: "#dc9630",
 	g2: "#fbce52",
-	// violet flame
-	v0: "#5a2aa6",
-	v1: "#9a4df0",
-	v2: "#d6a2ff",
+	// spirit flame: the player's, then the rival's
+	f0: "#2145b8",
+	f1: "#2e9df0",
+	f2: "#a4ecff",
+	e0: "#4b4e5a",
+	e1: "#a9adb9",
+	e2: "#f1f3f8",
 	// team rings and hit flash
 	u0: "#155dfc",
 	u1: "#74b0f4",
@@ -67,6 +70,12 @@ export const UI_COLORS = {
 } as const;
 
 export type ColorName = keyof typeof PALETTE;
+
+/** Dark, middle and bright flame for each fighter slot. */
+export const FLAMES: [ColorName, ColorName, ColorName][] = [
+	["f0", "f1", "f2"],
+	["e0", "e1", "e2"],
+];
 /** Index into the palette; 0 is transparent. */
 export type ColorId = number;
 
@@ -111,7 +120,6 @@ const SHADE_RAMPS = [
 	"b0 k0 k1 k2 d5",
 	"b0 g0 g1 g2 d5",
 	"n3 u0 u1",
-	"n2 v0 v1 v2 w0",
 ].map(ramp);
 
 const DARKER = new Uint8Array(NAMES.length + 1);

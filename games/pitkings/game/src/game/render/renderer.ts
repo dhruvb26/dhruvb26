@@ -1,25 +1,37 @@
 /** Draws one frame: arena, fighters and HUD, in back-to-front order. */
-import { isHolding } from "../engine/fighters";
 import { clamp } from "../engine/math";
 import type { GameOptions } from "../game";
 import { ARENA } from "../rules";
 import type { Fighter, Vec, World } from "../types";
-import { type Arena, loadArena, PIT_COLOR } from "./arena/arena";
-import { drawBraziers } from "./arena/flames";
-import { STAGE } from "./arena/stage";
+import {
+	type Arena,
+	drawNearStands,
+	drawPlatform,
+	drawSurroundings,
+	loadArena,
+} from "./arena/arena";
+import { drawBirds } from "./arena/birds";
+import { drawCastShadows } from "./arena/shadows";
 import { Camera } from "./camera";
 import { type Context2D, context2d, createCanvas } from "./canvas";
-import { drawHitStar, drawMotes, drawParticle, drawShockRing } from "./draw-effects";
+import {
+	DragonPainter,
+	type DragonSheets,
+	drawDragonWarning,
+	loadDragonSheets,
+	standsInFront,
+} from "./draw-dragon";
+import { drawHitStar, drawMotes, drawParticle } from "./draw-effects";
 import { DashTrail, drawFighter, drawGroundMarks, drawRivalMarker } from "./draw-fighters";
 import { drawShot } from "./draw-shots";
-import { drawStack } from "./draw-stack";
 import { drawFloatingText, loadTextFonts } from "./floating-text";
-import { contactShadow, type Frame, stageCorner, toScreen } from "./frame";
+import { contactShadow, type Frame, toScreen } from "./frame";
 import { type FighterSheets, loadFighterSheets } from "./sprites";
 import { ACROSS, computeView, type View, type Viewport } from "./view";
 
 /** A sprite waiting to be drawn, sorted by how close it stands to the viewer. */
 interface Layered {
+	at: Vec;
 	depth: number;
 	draw: () => void;
 }
@@ -37,17 +49,23 @@ function shakeOffset({ shake }: World): Vec {
 export class Renderer {
 	private readonly screen: Context2D;
 	private readonly buffer = context2d(createCanvas(1, 1));
+	/** Only used when the zoom is not a whole number. */
+	private readonly enlarged = context2d(createCanvas(1, 1));
 	private readonly dashTrail = new DashTrail();
+	private readonly dragonPainter: DragonPainter;
 	private view: View;
 	private readonly camera = new Camera();
-	/** 0..1, how far the arena has dimmed for a charging Topple. */
-	private darkness = 0;
 	private lastTime = 0;
 
 	/** Load the artwork, then build a renderer that is ready to draw. */
 	static async create(canvas: HTMLCanvasElement, viewport: Viewport): Promise<Renderer> {
-		const [arena, sheets] = await Promise.all([loadArena(), loadFighterSheets(), loadTextFonts()]);
-		return new Renderer(canvas, viewport, arena, sheets);
+		const [arena, sheets, dragons] = await Promise.all([
+			loadArena(),
+			loadFighterSheets(),
+			loadDragonSheets(),
+			loadTextFonts(),
+		]);
+		return new Renderer(canvas, viewport, arena, sheets, dragons);
 	}
 
 	private constructor(
@@ -55,7 +73,9 @@ export class Renderer {
 		viewport: Viewport,
 		private readonly arena: Arena,
 		private readonly sheets: FighterSheets,
+		dragons: DragonSheets,
 	) {
+		this.dragonPainter = new DragonPainter(dragons);
 		this.screen = context2d(canvas);
 		this.view = computeView(viewport);
 		this.fitCanvases();
@@ -83,7 +103,6 @@ export class Renderer {
 		const shake = options.screenShake ? shakeOffset(world) : { x: 0, y: 0 };
 		const centre = this.camera.update(this.view, world, elapsed, shake);
 		const view = { ...this.view, centreX: centre.x, centreY: centre.y };
-		this.updateDarkness(world, elapsed);
 		const frame: Frame = {
 			context,
 			view,
@@ -92,13 +111,10 @@ export class Renderer {
 			sheets: this.sheets,
 			blend,
 			calm: options.reduceFlashes,
-			dimmed: this.darkness > 0.5,
 		};
 
 		context.setTransform(1, 0, 0, 1, 0, 0);
 		context.imageSmoothingEnabled = false;
-		context.fillStyle = PIT_COLOR;
-		context.fillRect(0, 0, view.width, view.height);
 		this.drawArena(frame);
 		this.drawScene(frame);
 
@@ -108,80 +124,83 @@ export class Renderer {
 		for (const text of world.texts) drawFloatingText(this.screen, frame, text);
 	}
 
-	private updateDarkness({ fighters }: World, elapsed: number): void {
-		const toppling = fighters.some((it) => isHolding(it) && it.char.rootedWhileCharging);
-		const change = elapsed * (toppling ? 5 : -7);
-		this.darkness = clamp(this.darkness + change, 0, 1);
-	}
-
-	/** The picture with its fires, whoever is falling behind the platform, and the Topple dimming. */
+	/** The colosseum, with whoever is falling between the platform and the stands. */
 	private drawArena(frame: Frame): void {
-		const { context, world, arena, view } = frame;
-		const { left, top } = stageCorner(frame);
-		context.drawImage(arena.backdrop, left, top);
-		for (const fighter of world.fighters) {
+		const { fighters } = frame.world;
+		drawSurroundings(frame);
+		for (const fighter of fighters) {
 			if (isBehind(fighter)) drawFighter(frame, fighter, this.dashTrail);
 		}
-		context.drawImage(arena.platform, left, top);
-		drawBraziers(frame);
-		if (this.darkness > 0) {
-			context.globalAlpha = this.darkness;
-			context.drawImage(arena.night, left, top);
-			context.globalAlpha = 1;
+		drawPlatform(frame);
+		for (const fighter of fighters) {
+			if (fighter.falling && !isBehind(fighter)) drawFighter(frame, fighter, this.dashTrail);
 		}
-		const { fades } = arena;
-		const right = left + STAGE.width;
-		const bottom = top + STAGE.height;
-		if (top > 0) context.drawImage(fades.top, left, top);
-		if (bottom < view.height) context.drawImage(fades.bottom, left, bottom - fades.bottom.height);
-		if (left > 0) context.drawImage(fades.left, left, top);
-		if (right < view.width) context.drawImage(fades.right, right - fades.right.width, top);
+		drawNearStands(frame);
 	}
 
 	private drawScene(frame: Frame): void {
 		const { context, world, arena } = frame;
-		const { fighters, stacks, shots, rings, particles, time } = world;
+		const { fighters, shots, dragons, particles } = world;
 		const { column } = ARENA;
 		const [columnX, columnY] = toScreen(frame, column);
-		contactShadow(frame, columnX - 5, columnY + 2, column.radius * ACROSS + 3);
+		drawCastShadows(frame, column);
+		contactShadow(frame, columnX + 2, columnY + 1, column.radius * ACROSS);
+		for (const dragon of dragons) drawDragonWarning(frame, dragon);
 		for (const fighter of fighters) drawGroundMarks(frame, fighter);
-		for (const ring of rings) drawShockRing(frame, ring);
 
 		const items: Layered[] = [
 			{
+				at: column,
 				depth: column.x + column.y,
 				draw: () => {
-					const { footX, footY } = arena.column;
-					const sprite = frame.dimmed ? arena.column.dark : arena.column.lit;
+					const { sprite, footX, footY } = arena.column;
 					context.drawImage(sprite, columnX - footX, columnY - footY);
 				},
 			},
-			...stacks
-				.filter((stack) => stack.life >= 1 || Math.floor(time * 14) % 2 === 0) // blink before going
-				.map((stack) => ({
-					depth: stack.x + stack.y,
-					draw: () => drawStack(frame, stack.x, stack.y, 0, stack.hitFlash),
-				})),
-			...shots.map((shot) => ({ depth: shot.x + shot.y, draw: () => drawShot(frame, shot) })),
+			...shots.map((shot) => ({
+				at: shot,
+				depth: shot.x + shot.y,
+				draw: () => drawShot(frame, shot),
+			})),
 			...fighters
-				.filter((fighter) => !isBehind(fighter))
+				.filter((fighter) => !fighter.falling)
 				.map((fighter) => ({
-					depth: fighter.x + fighter.y + (fighter.falling ? 50 : 0),
+					at: fighter,
+					depth: fighter.x + fighter.y,
 					draw: () => drawFighter(frame, fighter, this.dashTrail),
 				})),
 		];
 		items.sort((a, b) => a.depth - b.depth);
-		for (const item of items) item.draw();
+		const isInFront = ({ at }: Layered) => dragons.every((dragon) => standsInFront(dragon, at));
+		for (const item of items) if (!isInFront(item)) item.draw();
+		for (const dragon of dragons) this.dragonPainter.draw(frame, dragon);
+		for (const item of items) if (isInFront(item)) item.draw();
 		for (const particle of particles) drawParticle(frame, particle);
 		drawMotes(frame);
+		drawBirds(frame);
 		if (!frame.calm) for (const text of world.texts) drawHitStar(frame, text);
 	}
 
-	/** Blow the finished frame up to the real screen by a whole number. */
+	/** Scale the finished frame up to the real screen. */
 	private present(): void {
-		const { buffer, view } = this;
+		const { buffer, screen, enlarged, view } = this;
 		const { width, height, zoom } = view;
-		this.screen.imageSmoothingEnabled = false;
-		this.screen.drawImage(buffer.canvas, 0, 0, width * zoom, height * zoom);
+		if (Number.isInteger(zoom)) {
+			screen.imageSmoothingEnabled = false;
+			screen.drawImage(buffer.canvas, 0, 0, width * zoom, height * zoom);
+			return;
+		}
+		// Between whole sizes: enlarge past the target, then shrink smoothly. Pixels stay crisp and
+		// all the same size, with only their edges softened.
+		const whole = Math.ceil(zoom);
+		if (enlarged.canvas.width !== width * whole || enlarged.canvas.height !== height * whole) {
+			enlarged.canvas.width = width * whole;
+			enlarged.canvas.height = height * whole;
+		}
+		enlarged.imageSmoothingEnabled = false;
+		enlarged.drawImage(buffer.canvas, 0, 0, width * whole, height * whole);
+		screen.imageSmoothingEnabled = true;
+		screen.imageSmoothingQuality = "high";
+		screen.drawImage(enlarged.canvas, 0, 0, width * zoom, height * zoom);
 	}
 }

@@ -12,7 +12,7 @@ import {
 } from "./board";
 import { addImage } from "./item-actions";
 import { loadView, saveView } from "./saved-view";
-import { fitBoard } from "./view-actions";
+import { fitBoard, openBoard } from "./view-actions";
 
 const SLOW_CONNECTION_MS = 10_000;
 const NOTICE_MS = 6000;
@@ -31,12 +31,12 @@ function showNotice(notice: string): void {
 	noticeTimer = window.setTimeout(() => setBoard({ notice: null }), NOTICE_MS);
 }
 
-/** On a first visit, shows the whole board as soon as every card has been laid out. */
-function fitWhenMeasured(): void {
+/** On a first visit, shows the current work as soon as every card has been laid out. */
+function openWhenMeasured(): void {
 	const stop = useBoard.subscribe((state) => {
 		if (!(state.isLoaded && isMeasured(state))) return;
 		stop();
-		fitBoard({ isAnimated: false });
+		openBoard();
 	});
 }
 
@@ -52,7 +52,7 @@ function rememberView(): void {
 
 /** Loads the board and keeps it in sync. Call once, when the page starts. */
 export async function connectBoard(): Promise<void> {
-	if (!loadView()) fitWhenMeasured();
+	if (!loadView()) openWhenMeasured();
 	rememberView();
 
 	const slowTimer = window.setTimeout(

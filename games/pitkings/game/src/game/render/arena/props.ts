@@ -6,12 +6,11 @@ import { Grid } from "../grid";
 import { band, hash } from "../noise";
 import { ID, STONE } from "../palette";
 import { ACROSS, SQUASH } from "../view";
-import { relit } from "./relight";
+import { repaint } from "./relight";
 
 export interface Column {
-	/** In the warm spotlight, and while the arena is dimmed. */
-	lit: HTMLCanvasElement;
-	dark: HTMLCanvasElement;
+	/** Tinted for the warm daylight. */
+	sprite: HTMLCanvasElement;
 	/** The point in the sprite that stands on the ground. */
 	footX: number;
 	footY: number;
@@ -20,6 +19,22 @@ export interface Column {
 export async function loadColumn(): Promise<Column> {
 	return buildColumn(Grid.fromCanvas(canvasFrom(await loadImage(columnUrl))));
 }
+
+/** The travertine colours of the platform picture, dark to light. */
+const TRAVERTINE = [
+	0x211615, 0x3a2a2a, 0x563c3a, 0x70524b, 0x7f6158, 0xa28671, 0xbca187, 0xcfb59c, 0xdfceb0,
+	0xeee5cb,
+];
+
+/** Repaint by brightness, so the column is cut from the same stone as the platform. */
+const weathered = (source: HTMLCanvasElement) =>
+	repaint(source, (pixel) => {
+		if (pixel[3] === 0) return;
+		const brightness = (pixel[0] * 0.35 + pixel[1] * 0.5 + pixel[2] * 0.15) / 235;
+		const step = Math.min(1, brightness * 1.28) * (TRAVERTINE.length - 1);
+		const color = TRAVERTINE[Math.round(step)];
+		pixel.set([color >> 16, (color >> 8) & 255, color & 255]);
+	});
 
 /** Stand the column on a round step whose rim is exactly the collision circle. */
 function buildColumn(column: Grid): Column {
@@ -59,6 +74,5 @@ function buildColumn(column: Grid): Column {
 	const plinthDepth = 9;
 	const top = footY - stepHeight + plinthDepth - column.height;
 	grid.stamp(column, footX - (column.width >> 1), top);
-	const stone = grid.toCanvas();
-	return { lit: relit(stone, 1.02, 0.9, 0.66), dark: relit(stone, 0.46, 0.38, 0.46), footX, footY };
+	return { sprite: weathered(grid.toCanvas()), footX, footY };
 }

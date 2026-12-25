@@ -1,9 +1,9 @@
 import type { Input, World } from "../types";
 import { updateBot } from "./bot";
+import { updateDragons } from "./dragon";
 import { updateEffects } from "./effects";
 import { updateFighter } from "./fighters";
 import { updateShots } from "./shots";
-import { updateStacks } from "./stacks";
 import { idleInput } from "./world";
 
 /** The simulation always advances in steps of this many seconds, whatever the refresh rate. */
@@ -25,10 +25,15 @@ export function step(world: World, playerInput: Input, dt: number = STEP): void 
 		if (!fighter.isBot) fighter.input = playerInput;
 		else if (world.practice && world.rivalMode === "still") fighter.input = idleInput();
 		else updateBot(world, fighter, dt);
+	}
+	// Whoever moves first is at a slight disadvantage, so take turns.
+	const [first, second] = world.fighters;
+	const isEven = Math.round(world.clock / STEP) % 2 === 0;
+	for (const fighter of isEven ? [first, second] : [second, first]) {
 		updateFighter(world, fighter, dt);
 	}
-	updateStacks(world, dt);
 	updateShots(world, dt);
+	updateDragons(world, dt);
 
 	if (world.endTimer > 0) {
 		world.endTimer -= dt;

@@ -1,8 +1,5 @@
 /** The practice room's sliders. Each one reads and writes a single live number in the rules. */
-import { CHARACTERS, RULES } from "./rules";
-import type { Character } from "./types";
-
-type TunableStat = "speed" | "weight" | "holdAt" | "chargeTime";
+import { RULES, VYRE } from "./rules";
 
 export interface TuningSlider {
 	label: string;
@@ -10,35 +7,37 @@ export interface TuningSlider {
 	min: number;
 	max: number;
 	step: number;
-	get(character: Character): number;
-	set(character: Character, value: number): void;
-	isRelevant(character: Character): boolean;
+	get(): number;
+	set(value: number): void;
 }
 
-function statSlider(
-	stat: TunableStat,
+/** Both fighters share these numbers, so a change is always fair. */
+const statSlider = (
+	stat: "speed" | "weight" | "holdAt",
 	range: Pick<TuningSlider, "label" | "unit" | "min" | "max" | "step">,
-	isRelevant: TuningSlider["isRelevant"] = () => true,
-): TuningSlider {
-	return {
-		...range,
-		get: (character) => character[stat],
-		set: (character, value) => {
-			character[stat] = value;
-		},
-		isRelevant,
-	};
-}
+): TuningSlider => ({
+	...range,
+	get: () => VYRE[stat],
+	set: (value) => {
+		VYRE[stat] = value;
+	},
+});
+
+const dragonSlider = (
+	stat: "speed" | "windUp",
+	range: Pick<TuningSlider, "label" | "unit" | "min" | "max" | "step">,
+): TuningSlider => ({
+	...range,
+	get: () => VYRE.moves.special[stat],
+	set: (value) => {
+		VYRE.moves.special[stat] = value;
+	},
+});
 
 export const TUNING_SLIDERS: TuningSlider[] = [
 	statSlider("speed", { label: "Move speed", unit: " m/s", min: 2, max: 10, step: 0.2 }),
 	statSlider("weight", { label: "Weight", unit: "x", min: 0.5, max: 2, step: 0.05 }),
 	statSlider("holdAt", { label: "Tap becomes hold", unit: " s", min: 0.1, max: 0.6, step: 0.02 }),
-	statSlider(
-		"chargeTime",
-		{ label: "Full charge", unit: " s", min: 0.3, max: 2, step: 0.1 },
-		(character) => character.rootedWhileCharging,
-	),
 	{
 		label: "Knockback friction",
 		unit: "",
@@ -46,20 +45,18 @@ export const TUNING_SLIDERS: TuningSlider[] = [
 		max: 6,
 		step: 0.2,
 		get: () => RULES.knockbackDecay,
-		set: (_, value) => {
+		set: (value) => {
 			RULES.knockbackDecay = value;
 		},
-		isRelevant: () => true,
 	},
+	dragonSlider("speed", { label: "Dragon speed", unit: " m/s", min: 6, max: 24, step: 1 }),
+	dragonSlider("windUp", { label: "Dragon warning", unit: " s", min: 0.3, max: 1.5, step: 0.05 }),
 ];
 
-const defaultDecay = RULES.knockbackDecay;
-const defaultStats = Object.values(CHARACTERS).map((character) => {
-	const { speed, weight, holdAt, chargeTime } = character;
-	return { character, stats: { speed, weight, holdAt, chargeTime } };
-});
+const defaults = TUNING_SLIDERS.map((slider) => slider.get());
 
 export function restoreDefaultTuning(): void {
-	RULES.knockbackDecay = defaultDecay;
-	for (const { character, stats } of defaultStats) Object.assign(character, stats);
+	TUNING_SLIDERS.forEach((slider, i) => {
+		slider.set(defaults[i]);
+	});
 }

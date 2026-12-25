@@ -8,9 +8,11 @@ const KEYS = {
 	down: ["KeyS", "ArrowDown"],
 	a: ["KeyJ", "KeyZ"],
 	b: ["KeyK", "KeyX"],
+	special: ["KeyE", "KeyL", "ShiftLeft", "ShiftRight"],
 };
 
-export type Button = "a" | "b";
+const BUTTONS = ["a", "b", "special"] as const;
+export type Button = (typeof BUTTONS)[number];
 
 /** Arrow keys keep working on focused sliders instead of being swallowed by the game. */
 const isAdjustingSlider = (event: KeyboardEvent) =>
@@ -20,9 +22,9 @@ export class Controls {
 	/** Held keys by `KeyboardEvent.code`. */
 	readonly keys: Record<string, boolean> = {};
 	private readonly stick = { x: 0, y: 0 };
-	private readonly touched = { a: false, b: false };
+	private readonly touched = { a: false, b: false, special: false };
 	/** Presses since the last sample, so a tap shorter than one step still counts. */
-	private readonly tapped = { a: false, b: false };
+	private readonly tapped = { a: false, b: false, special: false };
 
 	attach(): void {
 		window.addEventListener("keydown", this.onKeyDown);
@@ -61,6 +63,7 @@ export class Controls {
 			moveY: worldY / cap,
 			a: this.readButton("a"),
 			b: this.readButton("b"),
+			special: this.readButton("special"),
 		};
 	}
 
@@ -82,8 +85,9 @@ export class Controls {
 		if (isAdjustingSlider(event)) return;
 		if (event.code.startsWith("Arrow")) event.preventDefault();
 		if (!event.repeat) {
-			if (KEYS.a.includes(event.code)) this.tapped.a = true;
-			if (KEYS.b.includes(event.code)) this.tapped.b = true;
+			for (const button of BUTTONS) {
+				if (KEYS[button].includes(event.code)) this.tapped[button] = true;
+			}
 		}
 		this.keys[event.code] = true;
 	};
@@ -95,7 +99,7 @@ export class Controls {
 	readonly releaseAll = () => {
 		for (const code of Object.keys(this.keys)) this.keys[code] = false;
 		this.setStick(0, 0);
-		for (const button of ["a", "b"] as const) {
+		for (const button of BUTTONS) {
 			this.touched[button] = false;
 			this.tapped[button] = false;
 		}

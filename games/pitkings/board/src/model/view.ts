@@ -10,6 +10,8 @@ export interface View {
 const MIN_ZOOM = 0.08;
 const MAX_ZOOM = 4;
 const MAX_FIT_ZOOM = 1.25;
+/** Smallest zoom at which notes are still comfortable to read. */
+const MIN_START_ZOOM = 0.8;
 /** Room kept free for the header and the toolbar. */
 const HEADER_HEIGHT = 72;
 const TOOLBAR_HEIGHT = 84;
@@ -43,6 +45,15 @@ export function fitTo(content: Box, screen: Size): View {
 		x: side + (roomX - content.w * z) / 2 - content.x * z,
 		y: HEADER_HEIGHT + (roomY - content.h * z) / 2 - content.y * z,
 	};
+}
+
+/** Shows the top left of `content` at a size that can be read, as wide as the screen allows. */
+export function startAt(content: Box, screen: Size): View {
+	const side = screen.w < 720 ? 20 : 64;
+	const room = screen.w - side * 2;
+	const z = clamp(room / Math.max(1, content.w), MIN_START_ZOOM, 1);
+	const spare = Math.max(0, room - content.w * z);
+	return { z, x: side + spare / 2 - content.x * z, y: HEADER_HEIGHT - content.y * z };
 }
 
 /** In-between view for animations. Zoom changes by ratio, so it feels steady to the eye. */

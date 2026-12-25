@@ -1,5 +1,6 @@
 /** Chooses the sprite cell for a fighter from what the simulation says they are doing. */
 import { isHolding } from "../engine/fighters";
+import { VYRE } from "../rules";
 import type { Fighter } from "../types";
 import type { FighterSheet, Pose } from "./sprites";
 
@@ -34,6 +35,12 @@ export function choosePose(fighter: Fighter, sheet: FighterSheet, time: number):
 	const helpless = fighter.falling || fighter.dropping || fighter.stun > 0 || fighter.hitFlash > 0;
 	if (helpless) return standing;
 
+	if (fighter.summoning > 0) {
+		// Gather the flame through the wind-up, then hold the open palm out while the dragon passes.
+		const hasStruck = fighter.summoning <= VYRE.moves.special.rooted;
+		const column = hasStruck ? sheet.windUp[1] + 1 : sheet.windUp[Math.floor(time * 6) % 2];
+		return { row: attackRow, column, flip };
+	}
 	if (fighter.charging && fighter.charge > 0.05) {
 		const sway = isHolding(fighter) ? Math.floor(time * 6) % 2 : 0;
 		return { row: attackRow, column: sheet.windUp[sway], flip };
@@ -42,9 +49,10 @@ export function choosePose(fighter: Fighter, sheet: FighterSheet, time: number):
 
 	const move = fighter.lastMove;
 	const sinceMove = move ? time - move.at : Number.POSITIVE_INFINITY;
-	if (move && sinceMove < SWING_TIME) {
-		// A tap plays the whole swing; a released hold skips the wind-up it already showed.
-		const first = move.kind === "hold" ? sheet.windUp[1] + 1 : 1;
+	const isSwing = move?.kind === "tap" || move?.kind === "hold";
+	if (move && isSwing && sinceMove < SWING_TIME) {
+		// The bolt is already out, so a tap shows one wind-up frame; a hold has shown them all.
+		const first = sheet.windUp[1] + (move.kind === "hold" ? 1 : 0);
 		const frames = sheet.frames[attackRow];
 		const frame = first + Math.floor((sinceMove / SWING_TIME) * (frames - first));
 		return { row: attackRow, column: Math.min(frames - 1, frame), flip };

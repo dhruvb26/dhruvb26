@@ -9,6 +9,26 @@
 	--accent: #155dfc;
 	--mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
 	--display: "Geist Pixel", var(--mono);
+	/* Smallest comfortable height of anything you press; taller under a finger. */
+	--hit: 36px;
+	/* Distance from the edge of the screen, clear of notches and rounded corners. */
+	--gap: 12px;
+	--top: calc(var(--gap) + env(safe-area-inset-top, 0px));
+	--right: calc(var(--gap) + env(safe-area-inset-right, 0px));
+	--bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px));
+	--left: calc(var(--gap) + env(safe-area-inset-left, 0px));
+}
+
+@media (pointer: coarse) {
+	:root {
+		--hit: 44px;
+	}
+}
+
+@media (max-width: 760px), (max-height: 500px) {
+	:root {
+		--gap: 8px;
+	}
 }
 
 @supports (color: lab(0% 0 0)) {
@@ -42,6 +62,11 @@ button {
 	cursor: pointer;
 }
 
+:focus-visible {
+	outline: 1px solid var(--text);
+	outline-offset: 2px;
+}
+
 .stage {
 	position: fixed;
 	inset: 0;
@@ -50,57 +75,23 @@ button {
 	image-rendering: pixelated;
 }
 
-.pixels {
-	display: block;
-	image-rendering: pixelated;
+/* Something is ready to use. "Reduce flashes" keeps it still. */
+.pulse {
+	animation: pulse 1.6s ease-in-out infinite;
 }
 
-.button {
-	padding: 0 14px;
-	min-height: 36px;
-	border: 1px solid var(--border);
-	background: var(--panel);
+:root[data-calm] .pulse {
+	animation: none;
 }
 
-.button:hover,
-.button:focus-visible,
-.button[data-primary] {
-	border-color: var(--text);
-	outline: none;
+@keyframes pulse {
+	50% {
+		opacity: 0.75;
+	}
 }
 
-.button[aria-pressed="true"],
-.button[data-primary] {
-	background: var(--text);
-	color: var(--panel);
-}
-
-.actions {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 8px;
-}
-
-.meter {
-	display: inline-flex;
-	gap: 2px;
-	vertical-align: middle;
-}
-
-.meter i {
-	width: 6px;
-	height: 8px;
-	background: var(--border);
-}
-
-.meter i[data-on] {
-	background: var(--text);
-}
-
-.meter[data-tone="muted"] i[data-on] {
-	background: var(--muted);
-}
-
-.meter[data-tone="charge"] i[data-on] {
-	background: var(--accent);
+@media (prefers-reduced-motion: reduce) {
+	.pulse {
+		animation: none;
+	}
 }

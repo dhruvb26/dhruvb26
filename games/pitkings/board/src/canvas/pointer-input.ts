@@ -55,6 +55,12 @@ function onDrop(event: DragEvent): void {
 	importImage(event.dataTransfer?.files[0]);
 }
 
+/** Capturing the pointer would swallow the click, so presses on a link are left to the browser. */
+function isPressOnLink({ target, button }: PointerEvent): boolean {
+	const { tool } = getBoard();
+	return button === 0 && tool === "select" && target instanceof Element && !!target.closest("a");
+}
+
 /** Leaves the note being written, unless the press is inside it. Returns true if it is. */
 function isPressInsideEditor(event: PointerEvent): boolean {
 	const { editing } = getBoard();
@@ -83,6 +89,7 @@ export function attachPointerInput(stage: HTMLElement): () => void {
 
 	const onPointerDown = (event: PointerEvent) => {
 		if (event.button === RIGHT_BUTTON || isPressInsideEditor(event)) return;
+		if (pointers.size === 0 && isPressOnLink(event)) return;
 		pointers.set(event.pointerId, pointOf(event));
 		stage.setPointerCapture(event.pointerId);
 		if (pointers.size === 1) {

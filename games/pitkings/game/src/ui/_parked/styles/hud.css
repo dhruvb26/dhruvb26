@@ -1,0 +1,236 @@
+:root {
+	--bar-height: 44px;
+}
+
+@media (max-width: 740px) {
+	:root {
+		--bar-height: 58px;
+	}
+}
+
+/* The strip with both fighters' names, lives, damage and super meters. */
+.status-bar {
+	container-type: inline-size;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	gap: 16px;
+	align-items: center;
+	padding: 6px 14px;
+	background: var(--raised);
+	font-variant-numeric: tabular-nums;
+}
+
+.status-bar time {
+	color: var(--muted);
+}
+
+.status-player,
+.status-line {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	white-space: nowrap;
+}
+
+.status-line {
+	gap: 10px;
+	height: 28px;
+	text-transform: uppercase;
+}
+
+.status-player[data-side="rival"],
+.status-player[data-side="rival"] .status-line {
+	flex-direction: row-reverse;
+}
+
+.status-player i {
+	width: 10px;
+	height: 10px;
+}
+
+.status-line > i {
+	background: var(--accent);
+}
+
+.status-player[data-side="rival"] .status-line > i {
+	border: 2px solid var(--text);
+	background: none;
+}
+
+.status-lives {
+	letter-spacing: 1px;
+}
+
+.status-line b {
+	min-width: 4ch;
+	font-size: 18px;
+}
+
+.status-player[data-side="rival"] .status-line b {
+	text-align: right;
+}
+
+.status-line b[data-danger] {
+	min-width: 0;
+	padding: 0 6px;
+	background: var(--text);
+	color: var(--panel);
+}
+
+/* Same footprint while filling and when full, so nothing moves when it is ready. */
+.super-meter {
+	display: flex;
+	align-items: center;
+	width: 108px;
+	height: 18px;
+}
+
+.super-meter .meter i {
+	width: 9px;
+}
+
+.status-player[data-side="rival"] .super-meter .meter {
+	flex-direction: row-reverse;
+}
+
+.super-meter strong {
+	width: 100%;
+	background: var(--accent);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 18px;
+	text-align: center;
+	text-transform: uppercase;
+}
+
+.status-player[data-side="rival"] .super-meter strong {
+	background: var(--text);
+	color: var(--panel);
+}
+
+.status-pause {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	margin: -6px 0;
+	padding: 0 12px;
+	border-right: 1px solid var(--border);
+	border-left: 1px solid var(--border);
+}
+
+.status-pause:active {
+	background: var(--text);
+	color: var(--panel);
+}
+
+/* Too narrow for one line: the meter goes under the name. Matches --bar-height below. */
+@container (max-width: 704px) {
+	.status-player {
+		flex-direction: column;
+		gap: 4px;
+		align-items: start;
+	}
+
+	.status-player[data-side="rival"] {
+		flex-direction: column;
+		align-items: end;
+	}
+
+	.status-line {
+		height: 24px;
+	}
+
+	.status-pause {
+		flex-direction: column;
+		gap: 0;
+		align-self: stretch;
+		line-height: 18px;
+	}
+}
+
+.match-hud .status-bar {
+	position: fixed;
+	top: var(--top);
+	left: 50%;
+	width: min(760px, 100% - var(--left) - var(--right));
+	min-height: var(--bar-height);
+	transform: translateX(-50%);
+}
+
+.caption {
+	position: fixed;
+	bottom: var(--bottom);
+	left: var(--left);
+	margin: 0;
+	padding: 6px 14px 6px 6px;
+	background: var(--raised);
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.caption b {
+	display: inline-block;
+	width: 24px;
+	margin-right: 10px;
+	outline: 1px solid var(--text);
+	outline-offset: -1px;
+	color: var(--text);
+	line-height: 24px;
+	text-align: center;
+}
+
+.caption b[data-button="A"] {
+	outline: 0;
+	background: var(--accent);
+}
+
+.caption strong {
+	color: var(--text);
+}
+
+@media (max-width: 760px) {
+	.status-bar {
+		gap: 8px;
+		padding: 6px 10px;
+		font-size: 13px;
+	}
+
+	.status-line {
+		gap: 6px;
+	}
+
+	.status-line b {
+		font-size: 16px;
+	}
+
+	.status-line b[data-danger] {
+		padding: 0 4px;
+	}
+
+	.status-pause {
+		padding: 0 10px;
+		font-size: 12px;
+	}
+
+	.caption {
+		font-size: 12px;
+	}
+
+	.caption b {
+		margin-right: 6px;
+	}
+}
+
+/* The narrowest phones. */
+@container (max-width: 340px) {
+	.status-line {
+		gap: 4px;
+		font-size: 12px;
+	}
+
+	.status-pause {
+		padding: 0 6px;
+	}
+}

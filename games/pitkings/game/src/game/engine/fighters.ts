@@ -1,9 +1,9 @@
-import { ARENA, LATTU, RULES } from "../rules";
+import { ARENA, RULES, VYRE } from "../rules";
 import type { Dash, Fighter, World } from "../types";
 import { onPlatform, pushAwayFromCentre, pushOutOf } from "./collision";
-import { addShake, burst } from "./effects";
+import { addShake, burst, cheer } from "./effects";
 import { applyHit } from "./hits";
-import { clamp, distance } from "./math";
+import { distance } from "./math";
 import { performMove } from "./moves";
 import { placeFighter, rival } from "./world";
 
@@ -12,10 +12,6 @@ const countDown = (seconds: number, dt: number) => Math.max(0, seconds - dt);
 /** True once A has been held long enough to be the hold move. */
 export const isHolding = (fighter: Fighter) =>
 	fighter.charging && fighter.charge > fighter.char.holdAt;
-
-/** 0 at the moment a tap becomes a hold, 1 at full charge. */
-export const chargeAmount = (fighter: Fighter) =>
-	clamp((fighter.charge - fighter.char.holdAt) / fighter.char.chargeTime, 0, 1);
 
 export function updateFighter(world: World, fighter: Fighter, dt: number): void {
 	if (fighter.eliminated) return;
@@ -29,6 +25,10 @@ export function updateFighter(world: World, fighter: Fighter, dt: number): void 
 	fighter.stun = countDown(fighter.stun, dt);
 	fighter.invuln = countDown(fighter.invuln, dt);
 	fighter.hitFlash = countDown(fighter.hitFlash, dt);
+	fighter.summoning = countDown(fighter.summoning, dt);
+	if (world.practice) {
+		fighter.special = Math.min(1, fighter.special + dt / VYRE.moves.special.practiceRefill);
+	}
 
 	handleButtons(world, fighter, dt);
 	walk(fighter, dt);
@@ -55,14 +55,21 @@ function respawn(fighter: Fighter): void {
 	fighter.invuln = RULES.respawnInvulnerable;
 }
 
-/** A is tap-or-hold (it fires on release), B fires on press. */
+/** A is tap-or-hold (it fires on release), B and the super fire on press. */
 function handleButtons(world: World, fighter: Fighter, dt: number): void {
 	const { input, char } = fighter;
-	const canAct = fighter.stun <= 0 && !fighter.dropping;
+	const canAct = fighter.stun <= 0 && !fighter.dropping && fighter.summoning <= 0;
 	const pressedA = input.a && !fighter.previousA;
 	const pressedB = input.b && !fighter.previousB;
+	const pressedSpecial = input.special && !fighter.previousSpecial;
 
-	if (canAct && pressedA && fighter.cdA <= 0 && !fighter.falling) {
+	if (canAct && pressedSpecial && fighter.special >= 1 && !fighter.falling && !fighter.dash) {
+		fighter.charging = false;
+		performMove(world, fighter, "special");
+	}
+
+	const isFree = canAct && fighter.summoning <= 0;
+	if (isFree && pressedA && fighter.cdA <= 0 && !fighter.falling) {
 		fighter.charging = true;
 		fighter.charge = 0;
 	}
@@ -72,16 +79,17 @@ function handleButtons(world: World, fighter: Fighter, dt: number): void {
 		else if (!input.a) {
 			fighter.charging = false;
 			if (fighter.charge < char.holdAt) performMove(world, fighter, "tap");
-			else performMove(world, fighter, "hold", chargeAmount(fighter));
+			else performMove(world, fighter, "hold");
 		}
 	}
 
-	const canRecover = char.canUseBInAir && !fighter.airUsed && fighter.z > -LATTU.moves.b.airDepth;
-	if (canAct && pressedB && fighter.cdB <= 0 && (!fighter.falling || canRecover)) {
+	const canRecover = !fighter.airUsed && fighter.z > -VYRE.moves.b.airDepth;
+	if (isFree && pressedB && fighter.cdB <= 0 && (!fighter.falling || canRecover)) {
 		performMove(world, fighter, "b");
 	}
 	fighter.previousA = input.a;
 	fighter.previousB = input.b;
+	fighter.previousSpecial = input.special;
 }
 
 /** Ease walking speed toward what the stick asks for. */
@@ -90,8 +98,8 @@ function walk(fighter: Fighter, dt: number): void {
 	const tilt = Math.hypot(input.moveX, input.moveY);
 	const moving = tilt > 0.1;
 
-	let control = fighter.stun > 0 ? 0 : 1;
-	if (char.rootedWhileCharging && isHolding(fighter)) control *= RULES.rootedSpeed;
+	const isHeld = fighter.stun > 0 || fighter.summoning > 0;
+	let control = isHeld ? 0 : 1;
 	if (fighter.falling) control *= RULES.airControl;
 
 	const speed = moving ? (char.speed * control) / Math.max(1, tilt) : 0;
@@ -99,7 +107,7 @@ function walk(fighter: Fighter, dt: number): void {
 	fighter.vx += (input.moveX * speed - fighter.vx) * ease;
 	fighter.vy += (input.moveY * speed - fighter.vy) * ease;
 
-	if (moving && fighter.stun <= 0) {
+	if (moving && !isHeld) {
 		fighter.faceX = input.moveX / tilt;
 		fighter.faceY = input.moveY / tilt;
 		fighter.walk += dt * char.speed * 1.6;
@@ -111,7 +119,7 @@ function travelDash(world: World, fighter: Fighter, dash: Dash, dt: number): voi
 	fighter.y += dash.vy * dt;
 	dash.timeLeft -= dt;
 	const target = rival(world, fighter);
-	const { reach, power } = LATTU.moves.b;
+	const { reach, power } = VYRE.moves.b;
 	if (!(dash.hit || target.falling) && distance(fighter, target) < reach) {
 		const speed = Math.hypot(dash.vx, dash.vy);
 		dash.hit = applyHit(world, target, { x: dash.vx / speed, y: dash.vy / speed }, power);
@@ -158,7 +166,6 @@ function updateHeight(world: World, fighter: Fighter, dt: number): void {
 
 function resolveOverlaps(world: World, fighter: Fighter): void {
 	pushOutOf(fighter, ARENA.column, ARENA.column.radius);
-	for (const stack of world.stacks) pushOutOf(fighter, stack, stack.radius);
 	const target = rival(world, fighter);
 	if (target.dead <= 0 && !target.eliminated && !target.falling && !fighter.dash) {
 		pushOutOf(fighter, target, target.char.radius * 0.8);
@@ -170,7 +177,9 @@ function ringOut(world: World, fighter: Fighter): void {
 	fighter.falling = false;
 	fighter.charging = false;
 	fighter.dash = null;
+	fighter.summoning = 0;
 	addShake(world, 14);
+	cheer(world, "ringOut", fighter.x, fighter.y);
 
 	// Keep the banner near the edge they left from, but over the platform.
 	const fromCentre = Math.hypot(fighter.x, fighter.y) || 1;

@@ -9,7 +9,7 @@
  * The practice room's sliders write to these same objects while the game runs, so a
  * value that feels right in there can be copied straight back here.
  */
-import type { Character, CharacterId, HitPower } from "./types";
+import type { Character, HitPower } from "./types";
 
 /** The round fighting platform. Step past `radius` and you fall. */
 export const ARENA = {
@@ -44,10 +44,7 @@ export const RULES = {
 	ledgeForgiveness: 1.3,
 	/** Aim assist: how closely you must already face the rival (cosine) for it to lock on. */
 	aimAssist: 0.72,
-	/** Knockback multiplier while charging an armoured move. */
-	chargeArmour: 0.5,
-	/** Speed multiplier while rooted by a charge / while falling. */
-	rootedSpeed: 0.15,
+	/** Speed multiplier while falling. */
 	airControl: 0.35,
 };
 
@@ -56,85 +53,20 @@ const hit = (damage: number, base: number, scale: number): HitPower => ({ damage
 /** Checks the shared fields while keeping each move's own extra numbers visible to the engine. */
 const defineCharacter = <T extends Character>(character: T): T => character;
 
-/** MINAR: a heavy tower of wooden blocks. Slow, hard to move, owns the ground around him. */
-export const MINAR = defineCharacter({
-	id: "minar",
-	name: "Minar",
-	role: "Heavy block tower",
-	weight: 1.35,
-	speed: 4.6,
-	radius: 0.62,
-	/** Hold A longer than this and the tap becomes the hold move. */
-	holdAt: 0.22,
-	/** Seconds from there to a full charge. */
-	chargeTime: 1.1,
-	/** Charging roots him to the spot, but he only takes half knockback. */
-	rootedWhileCharging: true,
-	canUseBInAir: false,
-	moves: {
-		/** Quick shove in a cone in front of him. */
-		tap: {
-			button: "A",
-			title: "Knock",
-			caption: "a block-fist shove for anything in front",
-			cooldown: 0.45,
-			range: 2.4,
-			arcDeg: 110,
-			power: hit(8, 7, 9),
-		},
-		/** Blast all around him. Everything grows from the first value to the second with the charge. */
-		hold: {
-			button: "A",
-			title: "Topple",
-			caption: "collapse and blast all around you",
-			cooldown: 0.9,
-			range: [2.5, 5],
-			power: [hit(8, 8, 10), hit(22, 16, 18)],
-			shake: [6, 16],
-		},
-		/** Raise a wall of blocks. Any of his shockwaves launches it. */
-		b: {
-			button: "B",
-			title: "Stack",
-			caption: "raise a wall of blocks. hit it to launch it",
-			cooldown: 2,
-			maxStanding: 2,
-			distance: 1.5,
-			radius: 0.65,
-			life: 7,
-			/** Projectiles it can absorb. */
-			hp: 3,
-			launched: { speed: 15, radius: 0.7, life: 1.4, power: hit(14, 11, 12) },
-		},
-	},
-	moveList: [
-		["A tap", "Knock", "block-fist shove in a cone"],
-		["A hold", "Topple", "root yourself, charge a blast"],
-		["B", "Stack", "raise a wall of blocks"],
-		["Combo", "Launch", "hit your own stack"],
-	],
-});
-
-/** LATTU: a light spinning-top battler. Fast, easy to throw, slippery. */
-export const LATTU = defineCharacter({
-	id: "lattu",
-	name: "Lattu",
-	role: "Light spinner",
+/** VYRE: a light spirit-flame duelist. Fast, easy to throw, slippery. */
+export const VYRE = defineCharacter({
+	name: "Vyre",
 	weight: 0.85,
 	speed: 6.6,
 	radius: 0.48,
+	/** Hold A longer than this and the tap becomes the hold move. */
 	holdAt: 0.3,
-	/** Ripcord does not charge up: it is ready the moment A counts as held. */
-	chargeTime: 0.01,
-	rootedWhileCharging: false,
-	/** Spin works while falling: that is his recovery (once per fall). */
-	canUseBInAir: true,
 	moves: {
-		/** Fast, light poke: launch a spinning top. */
+		/** Fast, light poke: an open-palm strike that throws a bolt. */
 		tap: {
 			button: "A",
-			title: "Top",
-			caption: "launch a spinning top",
+			title: "Spirit Bolt",
+			caption: "a bolt of spirit flame",
 			cooldown: 0.3,
 			speed: 16,
 			radius: 0.3,
@@ -144,19 +76,22 @@ export const LATTU = defineCharacter({
 		/** A cord that yanks whoever it hits toward him. */
 		hold: {
 			button: "A",
-			title: "Ripcord",
-			caption: "string that yanks rivals in",
+			title: "Spirit Cord",
+			caption: "yanks rivals in",
 			cooldown: 1.2,
 			speed: 20,
 			radius: 0.35,
 			life: 0.38,
 			power: hit(4, 13, 5),
 		},
-		/** 4.5 m dash. Untouchable during it, and it shoves anyone in the way. */
+		/**
+		 * 4.5 m dash. Untouchable during it, and it shoves anyone in the way. It also works while
+		 * falling: that is his recovery (once per fall).
+		 */
 		b: {
 			button: "B",
-			title: "Spin",
-			caption: "dash through, shove, and recover in mid-air",
+			title: "Flash Step",
+			caption: "dash through, works mid-air",
 			cooldown: 1.4,
 			speed: 25,
 			duration: 0.18,
@@ -166,15 +101,31 @@ export const LATTU = defineCharacter({
 			airLift: 9,
 			airDepth: 5,
 		},
+		/**
+		 * The super: plant, then a ghost dragon rushes along a winding path from behind him, through
+		 * the rival and off the far edge. The path is marked on the sand for the whole wind-up.
+		 */
+		special: {
+			button: "E",
+			title: "Spirit Dragon",
+			caption: "ghost dragon sweeps the ring",
+			cooldown: 0,
+			/** Meter gained per 1% of damage dealt / taken (1 = full). */
+			chargeDealt: 0.016,
+			chargeTaken: 0.01,
+			/** The practice room refills it by itself in this many seconds. */
+			practiceRefill: 6,
+			/** Warning time before it moves, and how long the caster stays planted after that. */
+			windUp: 0.75,
+			rooted: 0.3,
+			speed: 13,
+			/** Distance from the middle of its path that gets you hit (plus your own radius). */
+			reach: 1,
+			/** Length of the front part that hits. The rest of the body is harmless. */
+			bite: 2.5,
+			/** How far the path swings to either side. */
+			sway: 1.1,
+			power: hit(20, 8, 26),
+		},
 	},
-	moveList: [
-		["A tap", "Top", "launch a spinning top"],
-		["A hold", "Ripcord", "string that yanks rivals in"],
-		["B", "Spin", "dash through and shove"],
-		["Combo", "Recover", "spin in mid-air to climb back"],
-	],
 });
-
-export const CHARACTERS: Record<CharacterId, Character> = { minar: MINAR, lattu: LATTU };
-
-export const rivalOf = (id: CharacterId): CharacterId => (id === "minar" ? "lattu" : "minar");

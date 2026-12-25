@@ -3,8 +3,10 @@
 	--unit: 1px;
 	--edge: calc(20 * var(--unit));
 	--button: calc(76 * var(--button-scale) * var(--unit));
+	--super: calc(var(--button) * 0.8);
 	position: fixed;
-	inset: 0;
+	inset: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+		env(safe-area-inset-left, 0px);
 	pointer-events: none;
 }
 
@@ -24,7 +26,7 @@
 	width: calc(132 * var(--unit));
 	height: calc(132 * var(--unit));
 	border: 2px solid var(--text);
-	background: rgb(10 10 10 / 45%);
+	background: rgb(10 10 10 / 40%);
 }
 
 .nub {
@@ -39,7 +41,7 @@
 	height: var(--button);
 	padding: 0;
 	border: 2px solid var(--text);
-	background: rgb(10 10 10 / 45%);
+	background: rgb(10 10 10 / 40%);
 	color: var(--text);
 	font-size: calc(var(--button) * 0.32);
 	font-weight: 700;
@@ -47,13 +49,26 @@
 
 .touch-button[data-button="a"] {
 	right: calc(var(--edge) + var(--button) + 8 * var(--unit));
-	border-color: var(--accent);
-	background: var(--accent);
 }
 
 .touch-button[data-button="b"] {
 	right: var(--edge);
 	bottom: calc(var(--edge) + var(--button) * 0.7);
+}
+
+/* Above A, further in: a longer reach, so it is never pressed by accident. */
+.touch-button[data-button="special"] {
+	--button: var(--super);
+	right: calc(var(--edge) + var(--super) * 1.375 + 8 * var(--unit));
+	bottom: calc(var(--edge) + var(--super) * 1.25 + 10 * var(--unit));
+	border-color: rgb(250 250 250 / 45%);
+	color: rgb(250 250 250 / 60%);
+}
+
+.touch-button[data-ready] {
+	border-color: var(--text);
+	background: var(--text);
+	color: var(--panel);
 }
 
 .touch-button:active {
@@ -76,4 +91,9 @@
 .touch[data-stick="right"] [data-button="b"] {
 	right: auto;
 	left: var(--edge);
+}
+
+.touch[data-stick="right"] [data-button="special"] {
+	right: auto;
+	left: calc(var(--edge) + var(--super) * 1.375 + 8 * var(--unit));
 }

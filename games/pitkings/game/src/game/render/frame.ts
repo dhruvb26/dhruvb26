@@ -18,8 +18,6 @@ export interface Frame {
 	blend: number;
 	/** Reduce flashes: no white flashes, no fast blinking. */
 	calm: boolean;
-	/** The floor is dimmed for a charging Topple. */
-	dimmed: boolean;
 }
 
 /** Paint a rectangle of palette colour, snapped to the pixel grid. */
@@ -55,7 +53,7 @@ export const stageCorner = ({ view }: Frame) => ({
 });
 
 /**
- * Light and shadow on the floor: show a circle of a darker or brighter copy of the picture. It
+ * Shadow on the floor: show a circle of a darker copy of the picture. It
  * keeps hard pixel edges, and stops at the platform's edge. `radius` is in logical pixels.
  */
 export function floorPatch(
@@ -76,11 +74,10 @@ export function floorPatch(
 	});
 }
 
-/** A soft-edged shadow under something standing on the sand. */
+/** The small dark patch right under something standing on the sand, softer at its edge. */
 export function contactShadow(frame: Frame, x: number, y: number, radius: number): void {
-	// The soft edge is only darker than the floor while the floor is lit.
-	if (!frame.dimmed) floorPatch(frame, frame.arena.shade, x, y, radius * 1.25);
-	floorPatch(frame, frame.arena.night, x, y, radius * 0.8);
+	floorPatch(frame, frame.arena.shade, x, y, radius);
+	floorPatch(frame, frame.arena.night, x, y, radius * 0.62);
 }
 
 /** The one-colour outline of a circle on the ground. `keep` can cut gaps by angle or pixel index. */

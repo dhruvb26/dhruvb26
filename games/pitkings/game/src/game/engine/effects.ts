@@ -1,5 +1,5 @@
 /** Short-lived things the simulation leaves behind for the renderer: sparks, rings, numbers. */
-import type { ParticleKind, Position, World } from "../types";
+import type { Cheer, ParticleKind, Position, World } from "../types";
 import { randomBetween, TAU } from "./math";
 
 export function addShake(world: World, amount: number): void {
@@ -23,11 +23,19 @@ export function burst(world: World, at: Position, count: number, kind: ParticleK
 	}
 }
 
+/** Seconds until the stands have settled down again. */
+const CHEER_LIFE = 6;
+
+/** Give the audience something to jump up for. */
+export function cheer(world: World, kind: Cheer["kind"], x: number, y: number): void {
+	world.cheers.push({ kind, x, y, age: 0 });
+}
+
 /** Effects keep moving through hit-stop and behind menus. */
 export function updateEffects(world: World, dt: number): void {
 	const particleGravity = 18;
 	world.shake = Math.max(0, world.shake - dt * 40);
-	for (const ring of world.rings) ring.age += dt;
+	for (const it of world.cheers) it.age += dt;
 	for (const particle of world.particles) {
 		particle.life -= dt;
 		particle.x += particle.vx * dt;
@@ -39,7 +47,7 @@ export function updateEffects(world: World, dt: number): void {
 		text.life -= dt;
 		text.z += dt * 1.5;
 	}
-	world.rings = world.rings.filter((ring) => ring.age <= ring.life);
+	world.cheers = world.cheers.filter(({ age }) => age < CHEER_LIFE);
 	world.particles = world.particles.filter((particle) => particle.life > 0);
 	world.texts = world.texts.filter((text) => text.life > 0);
 }

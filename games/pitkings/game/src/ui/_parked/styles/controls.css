@@ -1,0 +1,61 @@
+.button {
+	padding: 0 14px;
+	min-height: var(--hit);
+	border: 1px solid var(--border);
+	background: var(--panel);
+}
+
+.button:hover,
+.button:focus-visible,
+.button[data-primary] {
+	border-color: var(--text);
+}
+
+.button[aria-pressed="true"],
+.button[data-primary] {
+	background: var(--text);
+	color: var(--panel);
+}
+
+.meter {
+	display: inline-flex;
+	gap: 2px;
+	vertical-align: middle;
+}
+
+.meter i {
+	width: 6px;
+	height: 8px;
+	background: var(--border);
+}
+
+.meter i[data-on] {
+	background: var(--text);
+}
+
+.meter[data-tone="muted"] i[data-on] {
+	background: var(--muted);
+}
+
+.meter[data-tone="charge"] i[data-on] {
+	background: var(--accent);
+}
+
+.touch-button[data-button="a"] {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+
+/* The caption sits above the controls on a tall screen and between them on a wide one. */
+@media (orientation: portrait) {
+	.match-hud:has(~ .touch) .caption {
+		bottom: calc(max(160px, 38px + 137px * var(--button-scale)) + env(safe-area-inset-bottom, 0px));
+	}
+}
+
+@media (orientation: landscape) {
+	.match-hud:has(~ .touch) .caption {
+		left: 50%;
+		transform: translateX(-50%);
+	}
+}

@@ -1,5 +1,5 @@
 /** The rival's brain: pick a heading, keep off the edge, attack every so often. */
-import { LATTU } from "../rules";
+import { VYRE } from "../rules";
 import type { Fighter, Vec, World } from "../types";
 import { onPlatform } from "./collision";
 import { direction, randomBetween } from "./math";
@@ -8,31 +8,29 @@ import { rival } from "./world";
 /** How far ahead it checks for the edge. */
 const LOOK_AHEAD = 1.8;
 /** Distance it likes to keep from its target. */
-const PREFERRED_RANGE = { minar: 1.7, lattu: 4.8 };
+const PREFERRED_RANGE = 4.8;
+/** It saves the dragon until the rival is at least this close. */
+const DRAGON_RANGE = 8;
 
 export function updateBot(world: World, bot: Fighter, dt: number): void {
 	const { input, bot: memory } = bot;
 	const target = rival(world, bot);
 	const targetGone = target.dead > 0 || target.eliminated || target.falling;
-	const isHeavy = bot.char.id === "minar";
 
 	const heading = smoothSteering(bot, chooseHeading(world, bot, target, targetGone, dt), dt);
 	input.moveX = heading.x;
 	input.moveY = heading.y;
 	input.b = false;
+	input.special = false;
 
 	if (bot.falling) {
-		input.b = bot.char.canUseBInAir && bot.z < -0.6;
+		input.b = bot.z < -0.6;
 		input.a = false;
 		return;
 	}
 	if (memory.holdA > 0) {
 		memory.holdA -= dt;
 		input.a = true;
-		if (isHeavy) {
-			input.moveX = 0;
-			input.moveY = 0;
-		}
 		return;
 	}
 	input.a = false;
@@ -43,8 +41,9 @@ export function updateBot(world: World, bot: Fighter, dt: number): void {
 	const toTarget = direction(bot, target);
 	bot.faceX = toTarget.x;
 	bot.faceY = toTarget.y;
-	if (isHeavy) attackAsMinar(world, bot, toTarget.distance);
-	else attackAsLattu(world, bot, toTarget);
+	const inSweep = toTarget.distance < DRAGON_RANGE;
+	if (bot.special >= 1 && inSweep && world.random() < 0.6) input.special = true;
+	else attack(world, bot, toTarget);
 }
 
 function chooseHeading(
@@ -63,11 +62,10 @@ function chooseHeading(
 
 	const home = direction(bot, { x: 0, y: 0 });
 	const toTarget = direction(bot, target);
-	const range = PREFERRED_RANGE[bot.char.id];
 	let heading: Vec;
 	if (targetGone) heading = home;
-	else if (toTarget.distance > range + 0.6) heading = toTarget;
-	else if (toTarget.distance < range - 1.4) heading = { x: -toTarget.x, y: -toTarget.y };
+	else if (toTarget.distance > PREFERRED_RANGE + 0.6) heading = toTarget;
+	else if (toTarget.distance < PREFERRED_RANGE - 1.4) heading = { x: -toTarget.x, y: -toTarget.y };
 	else heading = { x: -toTarget.y * memory.strafe, y: toTarget.x * memory.strafe };
 
 	const aheadIsSafe = onPlatform(bot.x + heading.x * LOOK_AHEAD, bot.y + heading.y * LOOK_AHEAD);
@@ -84,16 +82,9 @@ function smoothSteering({ bot: memory }: Fighter, wanted: Vec, dt: number): Vec 
 	return { x: memory.steerX / strength, y: memory.steerY / strength };
 }
 
-function attackAsMinar(world: World, bot: Fighter, range: number): void {
+function attack(world: World, bot: Fighter, toTarget: Vec & { distance: number }): void {
 	const roll = world.random();
-	if (range < 2.6) bot.bot.holdA = 0.06;
-	else if (range < 4.8 && roll < 0.5) bot.bot.holdA = randomBetween(world.random, 0.5, 1.1);
-	else if (roll < 0.3 && bot.cdB <= 0) bot.input.b = true;
-}
-
-function attackAsLattu(world: World, bot: Fighter, toTarget: Vec & { distance: number }): void {
-	const roll = world.random();
-	const { speed, duration } = LATTU.moves.b;
+	const { speed, duration } = VYRE.moves.b;
 	const dashLength = speed * duration + 0.1;
 	const landsSafely = onPlatform(bot.x + toTarget.x * dashLength, bot.y + toTarget.y * dashLength);
 	if (toTarget.distance < 2.4 && roll < 0.6 && bot.cdB <= 0 && landsSafely) {

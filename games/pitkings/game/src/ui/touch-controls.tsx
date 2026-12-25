@@ -1,25 +1,29 @@
-import { type CSSProperties, type PointerEvent, useRef } from "react";
+import { type PointerEvent, useRef } from "react";
+import type { Game } from "../game/game";
 import type { Button, Controls } from "../game/input/controls";
+import type { Fighter } from "../game/types";
 import { useSettings } from "../settings";
+import { usePolled } from "./use-polled";
 
 /** How far the thumb must travel from the middle for full speed, in CSS pixels. */
 const FULL_TILT = 50;
 const NUB_TRAVEL = 40;
 
-/** Button size 5 is the designed size; each step adds or removes 6%. */
-const buttonScale = (size: number) => 0.7 + size * 0.06;
+interface TouchControlsProps {
+	game: Game;
+	/** The settings preview only shows where everything sits. */
+	isPreview?: boolean;
+}
 
-/** `controls` is null in the settings preview, which only shows where everything sits. */
-export function TouchControls({ controls }: { controls: Controls | null }) {
-	const { stickSide, buttonSize } = useSettings();
-	const style: CSSProperties & Record<"--button-scale", number> = {
-		"--button-scale": buttonScale(buttonSize),
-	};
+export function TouchControls({ game, isPreview = false }: TouchControlsProps) {
+	const controls = isPreview ? null : game.controls;
+	const stickSide = useSettings((settings) => settings.stickSide);
 	return (
-		<div className="touch" data-stick={stickSide} style={style} inert={!controls}>
+		<div className="touch" data-stick={stickSide} inert={!controls}>
 			{controls ? <Stick controls={controls} /> : <StickRing />}
 			<TouchButton controls={controls} button="a" />
 			<TouchButton controls={controls} button="b" />
+			<SuperButton controls={controls} game={game} />
 		</div>
 	);
 }
@@ -67,13 +71,29 @@ function Stick({ controls }: { controls: Controls }) {
 	);
 }
 
-function TouchButton({ controls, button }: { controls: Controls | null; button: Button }) {
+export const isSuperReady = ({ special }: Fighter) => special >= 1;
+
+/** Dim until the meter is full, then solid white. */
+function SuperButton({ controls, game }: { controls: Controls | null; game: Game }) {
+	const isReady = usePolled(() => isSuperReady(game.world.fighters[0]), 80);
+	return <TouchButton controls={controls} button="special" label="S" isReady={isReady} />;
+}
+
+interface TouchButtonProps {
+	controls: Controls | null;
+	button: Button;
+	label?: string;
+	isReady?: boolean;
+}
+
+function TouchButton({ controls, button, label = button, isReady }: TouchButtonProps) {
 	const release = () => controls?.setButton(button, false);
 	return (
 		<button
 			type="button"
-			className="touch-button"
+			className={isReady ? "touch-button pulse" : "touch-button"}
 			data-button={button}
+			data-ready={isReady || undefined}
 			onPointerDown={(event) => {
 				event.currentTarget.setPointerCapture(event.pointerId);
 				controls?.setButton(button, true);
@@ -81,7 +101,7 @@ function TouchButton({ controls, button }: { controls: Controls | null; button: 
 			onPointerUp={release}
 			onPointerCancel={release}
 		>
-			{button.toUpperCase()}
+			{label.toUpperCase()}
 		</button>
 	);
 }

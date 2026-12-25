@@ -16,6 +16,8 @@ export interface NoteItem {
 	text: string;
 	/** A human note stays an "open mark" until someone answers it. */
 	open: boolean;
+	/** The agent needs an answer from the person: drawn in amber instead of lavender. */
+	ask?: boolean;
 }
 
 export interface TitleItem {
@@ -25,6 +27,8 @@ export interface TitleItem {
 	y: number;
 	text: string;
 	sub: string;
+	/** The heading of a whole area. */
+	big?: boolean;
 }
 
 export interface ImageItem {
