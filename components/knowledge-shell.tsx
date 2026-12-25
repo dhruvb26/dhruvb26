@@ -31,6 +31,7 @@ interface ProjectLink {
 const socialLinks = [
 	{ label: "GitHub", href: "https://github.com/dhruvb26" },
 	{ label: "LinkedIn", href: "https://www.linkedin.com/in/dhruvb26/" },
+	{ label: "@itsdhruvb", href: "https://x.com/itsdhruvb" },
 ];
 
 // Link styling matches inline markdown links; h-8 + px-2 match sidebar menu button rhythm.
@@ -328,10 +329,10 @@ export function KnowledgeShell({
 				</SidebarContent>
 				{/* py-0: list fades straight into the links; last link's box ends exactly --shell-bottom from the viewport, level with Sign Out. */}
 				<SidebarFooter className="px-2 py-0">
-					{/* Row on md+; stacks below md, where the root font scales down. */}
+					{/* Row on md+, wrapping when it's wider than the sidebar; stacks below md, where the root font scales down. */}
 					<nav
 						aria-label="Social links"
-						className="flex flex-col items-start gap-1 text-sm sm:text-base md:flex-row md:items-center"
+						className="flex flex-col items-start gap-1 text-sm sm:text-base md:flex-row md:flex-wrap md:items-center"
 					>
 						{socialLinks.map((link) => (
 							<a
