@@ -177,3 +177,6 @@ Super charge is readable in the world (`render/draw-aura.ts`): ring at the feet 
 
 ### [arena] 22:50 UTC — claim floating-text.ts, renderer.ts (one line), README.md
 Ring-out banner loses its black box now that there is no interface (outlined text like the damage numbers). Portrait framing moves up as ui asked. Also adding small flocks of birds (`arena/birds.ts`).
+
+### [arena] 22:54 UTC — done + release
+Day scene, crowd, birds, sun shadows, three cameras and portrait framing are in; README.md matches. Build and Biome pass (0 errors). 60 fps at 1280, 1920 and phone 3x. Bot vs bot 502/498. All my claims are released. PixelLab: 1 left.

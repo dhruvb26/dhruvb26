@@ -2,7 +2,8 @@
 
 A pixel-art ring-out brawler, v0.1. Two fighters meet on a round sand platform inside an overgrown
 Roman colosseum, on a sunny day in the 1600s. Every hit adds damage, damage makes you fly further, and
-falling off the rim costs one of three lives. The crowd notices. You play Vyre, a duelist who fights with spirit flame; a bot plays a grey-clad mirror of him.
+falling off the rim costs one of three lives. The crowd notices. You play Vyre, a duelist who fights
+with spirit flame; a bot plays a grey-clad mirror of him.
 
 ## Run it
 
