@@ -12,8 +12,8 @@
   html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); font-family:Inter,system-ui,sans-serif; color:var(--ink); -webkit-user-select:none; user-select:none; }
   #stage { position:fixed; inset:0; touch-action:none; cursor:default; background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px); }
   #stage.hand { cursor:grab; } #stage.panning { cursor:grabbing; } #stage.cross { cursor:crosshair; }
-  #world, #svg { position:absolute; left:0; top:0; transform-origin:0 0; }
-  #svg { overflow:visible; width:1px; height:1px; pointer-events:none; }
+  #world { position:absolute; left:0; top:0; transform-origin:0 0; }
+  #svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:geometricPrecision; }
   #svg .hit { pointer-events:stroke; cursor:pointer; }
   .item { position:absolute; }
   .note { border-radius:9px; padding:12px 30px 12px 14px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 2px rgba(27,27,47,.08); }
@@ -65,7 +65,7 @@
 <body>
 <div id="stage">
 <div id="world"></div>
-  <svg id="svg"><defs><marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3a2fc2"/></marker></defs><g id="links"></g><g id="inks"></g><g id="live"></g></svg>
+  <svg id="svg"><g id="cam"><g id="links"></g><g id="inks"></g><g id="live"></g></g></svg>
 
 </div>
 <div id="marquee"></div>
@@ -104,7 +104,7 @@
    The agent reads and writes the same documents from its side.
    ====================================================================== */
 const $ = s => document.querySelector(s);
-const stage = $('#stage'), world = $('#world'), svg = $('#svg'), gLinks = $('#links'), gInks = $('#inks'), gLive = $('#live');
+const stage = $('#stage'), world = $('#world'), cam = $('#cam'), gLinks = $('#links'), gInks = $('#inks'), gLive = $('#live');
 const items = new Map(), els = new Map(), sel = new Set(), busy = new Set();
 let view = { x: 80, y: 80, z: 1 }, tool = 'select', col = null, assets = null, mode = 'loading', editing = null, spaceDown = false, hadView = false;
 const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
@@ -145,7 +145,8 @@ async function connect() {
 }
 
 // ---------- rendering ----------
-function removeEl(id) { const el = els.get(id); if (el) el.remove(); els.delete(id); dirty(); }
+const sizes = new ResizeObserver(() => dirty());   // text edits, captions, fonts and resizes all re-route the arrows
+function removeEl(id) { const el = els.get(id); if (el) { sizes.unobserve(el); el.remove(); } els.delete(id); dirty(); }
 function renderItem(id) {
   const d = items.get(id); if (!d) return;
   if (d.t === 'link' || d.t === 'ink') return dirty();
@@ -155,7 +156,7 @@ function renderItem(id) {
     if (d.t === 'note') { const t = document.createElement('div'); t.className = 'txt'; el.append(t); }
     if (d.t === 'img') { const p = document.createElement('div'); p.className = 'pic'; const im = document.createElement('img'); im.alt = ''; im.draggable = false; p.append(im); const c = document.createElement('div'); c.className = 'cap'; el.append(p, c); }
     const g = document.createElement('div'); g.className = 'grip'; el.append(g);
-    world.append(el); els.set(id, el);
+    world.append(el); els.set(id, el); sizes.observe(el);
   }
   const by = d.by === 'agent' ? 'agent' : 'you';
   el.style.left = num(d.x) + 'px'; el.style.top = num(d.y) + 'px';
@@ -186,26 +187,100 @@ function imgSrc(d) {
 function box(id) { const d = items.get(id), el = els.get(id); if (!d || !el) return null; return { x: num(d.x), y: num(d.y), w: el.offsetWidth, h: el.offsetHeight }; }
 let dirtyQ = false;
 function dirty() { if (!dirtyQ) { dirtyQ = true; requestAnimationFrame(() => { dirtyQ = false; drawVectors(); drawMini(); updateCount(); placeCtx(); }); } }
-function linkPath(a, b) {
-  const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 }, dx = bc.x - ac.x, dy = bc.y - ac.y;
-  if (Math.abs(dy) > Math.abs(dx) * 0.45) {            // mostly vertical: leave the bottom, enter the top
-    const s = dy > 0 ? 1 : -1, y1 = s > 0 ? a.y + a.h + 4 : a.y - 4, y2 = s > 0 ? b.y - 8 : b.y + b.h + 8, k = Math.max(40, Math.abs(y2 - y1) * 0.5);
-    return `M${ac.x},${y1} C${ac.x},${y1 + s * k} ${bc.x},${y2 - s * k} ${bc.x},${y2}`;
+// ---------- arrows ----------
+// Sides are 0 right, 1 bottom, 2 left, 3 top. Each link picks the pair of sides that gives the shortest, gentlest
+// curve that stays off other cards; ends sharing a side are then spread out along it.
+const NORMAL = [[1, 0], [0, 1], [-1, 0], [0, -1]], INDIGO = '#3a2fc2', routes = new Map();
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const linkUnit = () => clamp(1 / view.z, 1, 3);   // below 100% zoom, keep lines and heads at their on-screen size
+function linkBox(id) {   // the visible edge of a card: the picture (not its caption) sets the side anchors, a pick outline pushes them out
+  const b = box(id); if (!b) return null; const d = items.get(id); b.side = b.h;
+  if (d.t === 'img') { b.side = els.get(id).firstChild.offsetHeight; if (!d.caption) b.h = b.side; if (d.mark === 'pick') { b.x -= 6; b.y -= 6; b.w += 12; b.h += d.caption ? 6 : 12; b.side += 12; } }
+  return b;
+}
+const spanOf = (b, s) => s % 2 ? [b.x, b.w] : [b.y, b.side];
+const pointOn = (b, s, t) => s === 0 ? [b.x + b.w, t] : s === 1 ? [t, b.y + b.h] : s === 2 ? [b.x, t] : [t, b.y];
+function anchorsFor(a, b, sa, sb) {   // facing sides that overlap share one coordinate (a straight arrow); otherwise use the centres
+  const [pa, la] = spanOf(a, sa), [pb, lb] = spanOf(b, sb), ca = pa + la / 2, cb = pb + lb / 2;
+  if ((sa + 2) % 4 !== sb) return { ta: ca, tb: cb, off: 0 };
+  const lo = Math.max(pa, pb), hi = Math.min(pa + la, pb + lb);
+  if (hi - lo < Math.min(24, la, lb)) return { ta: ca, tb: cb, off: 0 };
+  const t = (lo + hi) / 2; return { ta: t, tb: t, straight: true, off: (Math.abs(t - ca) / (la || 1) + Math.abs(t - cb) / (lb || 1)) * 2 };
+}
+function linkCurve(a, b, sa, sb, ta, tb, u) {
+  const n = NORMAL[sa], m = NORMAL[sb], facing = (sa + 2) % 4 === sb, p = pointOn(a, sa, ta), tip = pointOn(b, sb, tb);
+  const dist = (tip[0] - p[0]) * n[0] + (tip[1] - p[1]) * n[1]; if (facing && dist < 4) return null;
+  const gap = facing ? Math.min(5 * u, dist * 0.2) : 5 * u, head = facing ? Math.min(11 * u, (dist - 2 * gap) * 0.6) : 11 * u;
+  p[0] += n[0] * gap; p[1] += n[1] * gap; tip[0] += m[0] * gap; tip[1] += m[1] * gap;
+  // the curve stops inside the head and the head continues its end tangent, so the two can never disagree
+  const q = [tip[0] + m[0] * head * 0.8, tip[1] + m[1] * head * 0.8], dx = q[0] - p[0], dy = q[1] - p[1];
+  const da = dx * n[0] + dy * n[1], db = -(dx * m[0] + dy * m[1]), loop = 30 * u + Math.hypot(dx, dy) * 0.3;
+  const reach = d => facing ? d * 0.5 : sa === sb ? loop + Math.max(0, d) : d > 0 ? d * 0.6 : loop, ka = reach(da), kb = reach(db);
+  // shape penalties used when choosing sides: backwards loops, S-bends, and facing cards too close for a readable arrow
+  const awkward = facing ? 60 * Math.min(2.5, Math.hypot(dx * n[1], dy * n[0]) / Math.max(1, da)) + (dist < 16 ? 400 : 0) : sa === sb ? 180 : (da <= 0 ? 150 : 0) + (db <= 0 ? 150 : 0);
+  return { p, q, c1: [p[0] + n[0] * ka, p[1] + n[1] * ka], c2: [q[0] + m[0] * kb, q[1] + m[1] * kb], tip, m, head, awkward };
+}
+const curveAt = (c, t) => { const s = 1 - t, f = i => s * s * s * c.p[i] + 3 * s * s * t * c.c1[i] + 3 * s * t * t * c.c2[i] + t * t * t * c.q[i]; return [f(0), f(1)]; };
+function curveCost(c, own, others, limit) {   // length + tight bends + running over cards; gives up once past `limit`
+  const N = 16, pts = []; for (let i = 0; i <= N; i++) pts.push(curveAt(c, i / N));
+  const inside = (r, [x, y], pad) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
+  const end = (o, c1, c2) => { const kx = c1[0] - o[0], ky = c1[1] - o[1], k = Math.hypot(kx, ky), off = k && Math.abs(kx * (c2[1] - o[1]) - ky * (c2[0] - o[0])) / k; return off < 1 ? 0 : Math.max(0, 1 - 1.5 * k * k / off / 40); };   // 0 = relaxed, 1 = a hard corner
+  const tight = end(c.p, c.c1, c.c2) + end(c.q, c.c2, c.c1);
+  let len = 0, turn = 0, over = 0; const cost = () => len + turn * 25 + tight * 160 + over + c.awkward;
+  for (let i = 1; i <= N; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay); len += l;
+    if (i < N) { const [ex, ey] = pts[i + 1], bend = Math.abs(Math.atan2((bx - ax) * (ey - by) - (by - ay) * (ex - bx), (bx - ax) * (ex - bx) + (by - ay) * (ey - by))); turn += bend; }
+    if (own.some(r => inside(r, pts[i], 3))) over += 4 * l + 60;
   }
-  const s = dx > 0 ? 1 : -1, x1 = s > 0 ? a.x + a.w + 4 : a.x - 4, x2 = s > 0 ? b.x - 8 : b.x + b.w + 8, k = Math.max(40, Math.abs(x2 - x1) * 0.5);
-  return `M${x1},${ac.y} C${x1 + s * k},${ac.y} ${x2 - s * k},${bc.y} ${x2},${bc.y}`;
+  for (let i = 1; i <= N && cost() < limit; i++) if (others.some(r => inside(r, pts[i], 12))) over += 2 * len / N + 60;
+  return cost();
+}
+function spread(ends, span, u) {   // keep each end as near its wanted spot as possible (straight arrows most of all), in order, at least `gap` apart
+  const [p, l] = span, n = ends.length, m = Math.min(16, l / 3), gap = n > 1 ? Math.min(24 * u, (l - 2 * m) / (n - 1)) : 0, blocks = [];
+  ends.forEach((e, i) => { const wt = e.straight ? 20 : 1; let k = { at: e.t - i * gap, wt, n: 1 }; while (blocks.length && blocks[blocks.length - 1].at > k.at) { const o = blocks.pop(), sum = k.wt + o.wt; k = { at: (k.at * k.wt + o.at * o.wt) / sum, wt: sum, n: k.n + o.n }; } blocks.push(k); });
+  let i = 0; for (const k of blocks) for (let j = 0; j < k.n; j++, i++) ends[i].t = clamp(k.at, p + m, p + l - m - (n - 1) * gap) + i * gap;
+}
+function bestSides(a, b, others) {   // judged at 100% size, so zooming never makes an arrow jump to another side
+  let best = null;
+  for (let sa = 0; sa < 4; sa++) for (let sb = 0; sb < 4; sb++) {
+    const w = anchorsFor(a, b, sa, sb), c = linkCurve(a, b, sa, sb, w.ta, w.tb, 1); if (!c) continue;
+    const extra = w.off * 200, cost = curveCost(c, [a, b], others, best ? best.cost - extra : Infinity) + extra; if (!best || cost < best.cost) best = { cost, sa, sb, ...w };
+  }
+  return best;
+}
+function routeLinks() {
+  routes.clear(); const u = linkUnit(), boxes = new Map(), groups = new Map(), all = [];
+  for (const id of els.keys()) boxes.set(id, linkBox(id));
+  for (const [id, d] of items) {
+    if (d.t !== 'link' || d.a === d.b) continue; const a = boxes.get(d.a), b = boxes.get(d.b); if (!a || !b) continue;
+    const others = []; for (const [k, r] of boxes) if (k !== d.a && k !== d.b) others.push(r);
+    const w = bestSides(a, b, others); if (!w) continue;
+    const [ax, ay] = pointOn(a, w.sa, w.ta), [bx, by] = pointOn(b, w.sb, w.tb), l = { id, a, b, w };
+    const end = (key, box, side, t, dx, dy) => { const n = NORMAL[side], e = { id, t, box, side, straight: w.straight, ang: Math.atan2(side % 2 ? dx : dy, Math.max(0, dx * n[0] + dy * n[1])) }; const k = key + '|' + side; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); e.group = groups.get(k); return e; };
+    l.ea = end(d.a, a, w.sa, w.ta, bx - ax, by - ay); l.eb = end(d.b, b, w.sb, w.tb, ax - bx, ay - by); all.push(l);
+  }
+  for (const g of groups.values()) { g.sort((p, q) => p.ang - q.ang || (p.id < q.id ? -1 : 1)); spread(g, spanOf(g[0].box, g[0].side), u); }
+  for (const { id, a, b, w, ea, eb } of all) {
+    if (w.straight && ea.t !== eb.t) for (const [e, o] of [[eb, ea], [ea, eb]]) { const [p, l] = spanOf(e.box, e.side), m = Math.min(16, l / 3); if (e.group.length === 1 && o.t >= p + m && o.t <= p + l - m) { e.t = o.t; break; } }   // stay straight after fanning
+    const c = linkCurve(a, b, w.sa, w.sb, ea.t, eb.t, u); if (c) routes.set(id, c);
+  }
+}
+function svgPath(parent, d, attrs) { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', d); for (const k in attrs) p.setAttribute(k, attrs[k]); parent.append(p); return p; }
+function drawArrow(parent, c, color, width, extra) {
+  const xy = v => v[0].toFixed(2) + ',' + v[1].toFixed(2), { tip, m, head } = c, u = linkUnit(), r = Math.min(1.4 * u, head * 0.13);   // r rounds the head's corners
+  const back = head - r, half = head * 0.45 - r, t = [tip[0] + m[0] * r, tip[1] + m[1] * r], side = k => [tip[0] + m[0] * back - m[1] * half * k, tip[1] + m[1] * back + m[0] * half * k];
+  const curve = `M${xy(c.p)} C${xy(c.c1)} ${xy(c.c2)} ${xy(c.q)}`;
+  svgPath(parent, curve, { fill: 'none', stroke: color, 'stroke-width': width * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra });
+  svgPath(parent, `M${xy(t)} L${xy(side(1))} L${xy(side(-1))} Z`, { fill: color, stroke: color, 'stroke-width': 2 * r, 'stroke-linejoin': 'round' });
+  return `${curve} L${xy(tip)}`;
 }
 function drawVectors() {
-  gLinks.textContent = ''; gInks.textContent = '';
+  gLinks.textContent = ''; gInks.textContent = ''; routeLinks();
   for (const [id, d] of items) {
     if (d.t === 'link') {
-      const a = box(d.a), b = box(d.b); if (!a || !b) continue;
-      for (const hit of [false, true]) {
-        const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', linkPath(a, b)); p.setAttribute('fill', 'none');
-        if (hit) { p.setAttribute('stroke', 'transparent'); p.setAttribute('stroke-width', 14); p.setAttribute('class', 'hit'); p.dataset.id = id; }
-        else { p.setAttribute('stroke', sel.has(id) ? '#c2185b' : '#3a2fc2'); p.setAttribute('stroke-width', sel.has(id) ? 2.6 : 1.6); p.setAttribute('marker-end', 'url(#ah)'); }
-        gLinks.append(p);
-      }
+      const c = routes.get(id); if (!c) continue; const on = sel.has(id);
+      const whole = drawArrow(gLinks, c, on ? '#c2185b' : INDIGO, on ? 2.8 : 1.8);
+      svgPath(gLinks, whole, { fill: 'none', stroke: 'transparent', 'stroke-width': 14 * linkUnit(), class: 'hit' }).dataset.id = id;
     } else if (d.t === 'ink' && Array.isArray(d.pts)) {
       for (const hit of [false, true]) {
         const p = document.createElementNS(SVGNS, 'polyline'), pts = [];
@@ -223,7 +298,8 @@ function updateCount() {
   $('#count').textContent = `${items.size} item${items.size === 1 ? '' : 's'} · ${open} open mark${open === 1 ? '' : 's'}`;
 }
 function applyView() {
-  const t = `translate(${view.x}px,${view.y}px) scale(${view.z})`; world.style.transform = t; svg.style.transform = t;
+  const t = `translate(${view.x}px,${view.y}px) scale(${view.z})`; world.style.transform = t;
+  cam.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.z})`);   // the svg itself is never css-scaled, so strokes stay vector-sharp at any zoom
   const g = 22 * view.z * (view.z < 0.45 ? 2 : 1); stage.style.backgroundSize = `${g}px ${g}px`; stage.style.backgroundPosition = `${view.x}px ${view.y}px`;
   $('#zv').textContent = Math.round(view.z * 100) + '%';
   try { localStorage.setItem('wb-view', JSON.stringify(view)); } catch (e) {}
@@ -269,7 +345,7 @@ function placeCtx() {
     ctxBtn('Delete', deleteSel, 'danger');
   }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity;
-  for (const id of ids) { const it = items.get(id); let b = box(id); if (!b && it && it.t === 'ink') b = { x: num(it.x), y: num(it.y), w: 40, h: 0 }; if (!b && it && it.t === 'link') { const a = box(it.a), c = box(it.b); if (a && c) b = { x: (a.x + c.x) / 2, y: (a.y + a.h + c.y) / 2, w: 40, h: 0 }; } if (!b) continue; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); }
+  for (const id of ids) { const it = items.get(id); let b = box(id); if (!b && it && it.t === 'ink') b = { x: num(it.x), y: num(it.y), w: 40, h: 0 }; if (!b && it && it.t === 'link') { const c = routes.get(id); if (c) { const [mx, my] = curveAt(c, 0.5); b = { x: mx, y: my, w: 0, h: 0 }; } } if (!b) continue; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); }
   if (x0 === Infinity) { ctx.style.display = 'none'; return; }
   ctx.style.display = 'flex';
   const cx = view.x + (x0 + x1) / 2 * view.z, cy = view.y + y0 * view.z;
@@ -303,7 +379,7 @@ stage.addEventListener('pointerdown', e => {
   if (tool === 'hand' || spaceDown || e.button === 1) { drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }; stage.classList.add('panning'); return; }
   if (tool === 'pen') { drag = { kind: 'pen', pts: [wx, wy] }; const p = document.createElementNS(SVGNS, 'polyline'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#c2185b'); p.setAttribute('stroke-width', 3); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round'); gLive.append(p); drag.el = p; return; }
   if (tool === 'note') { const nid = newId(); store.put(nid, { t: 'note', by: 'you', x: Math.round(wx - 20), y: Math.round(wy - 20), w: 220, text: '', open: true, z: Date.now() }); select([nid]); setTool('select'); drag = { kind: 'newnote', id: nid }; return; }
-  if (tool === 'arrow') { if (id && els.has(id)) { drag = { kind: 'arrow', a: id }; const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#3a2fc2'); p.setAttribute('stroke-width', 1.6); p.setAttribute('stroke-dasharray', '5 4'); gLive.append(p); drag.el = p; } return; }
+  if (tool === 'arrow') { if (id && els.has(id)) drag = { kind: 'arrow', a: id }; return; }
   // select tool
   if (id && e.target.classList.contains('grip')) { const d = items.get(id), b = box(id); drag = { kind: 'resize', id, sx: wx, sy: wy, w: b.w, h: num(d.h, 180), ratio: d.t === 'img' ? num(d.h, 180) / num(d.w, 240) : 0 }; busy.add(id); return; }
   if (id) {
@@ -321,7 +397,10 @@ stage.addEventListener('pointermove', e => {
   if (!drag) return; const [wx, wy] = toWorld(e.clientX, e.clientY);
   if (drag.kind === 'pan') { view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy; if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.tap = false; applyView(); }
   else if (drag.kind === 'pen') { drag.pts.push(wx, wy); let s = ''; for (let i = 0; i < drag.pts.length; i += 2) s += drag.pts[i] + ',' + drag.pts[i + 1] + ' '; drag.el.setAttribute('points', s); }
-  else if (drag.kind === 'arrow') { const a = box(drag.a); drag.el.setAttribute('d', `M${a.x + a.w / 2},${a.y + a.h / 2} L${wx},${wy}`); }
+  else if (drag.kind === 'arrow') {
+    gLive.textContent = ''; const u = linkUnit(), t = document.elementFromPoint(e.clientX, e.clientY), el = t && t.closest('.item'), a = linkBox(drag.a); if (!a || (el && el.dataset.id === drag.a)) return;
+    const b = (el && linkBox(el.dataset.id)) || { x: wx, y: wy, w: 0, h: 0, side: 0 }, w = bestSides(a, b, []), c = w && linkCurve(a, b, w.sa, w.sb, w.ta, w.tb, u); if (c) drawArrow(gLive, c, INDIGO, 1.8, { 'stroke-dasharray': `${5 * u} ${5 * u}` });
+  }
   else if (drag.kind === 'move') { const dx = wx - drag.sx, dy = wy - drag.sy; if (!drag.moved && Math.hypot(dx, dy) * view.z < 4) return; drag.moved = true; for (const [id, [x, y]] of drag.start) { busy.add(id); const d = items.get(id); d.x = Math.round(x + dx); d.y = Math.round(y + dy); const el = els.get(id); if (el) { el.style.left = d.x + 'px'; el.style.top = d.y + 'px'; } } dirty(); }
   else if (drag.kind === 'resize') { const d = items.get(drag.id), w = Math.max(90, Math.round(drag.w + wx - drag.sx)); d.w = w; if (drag.ratio) d.h = Math.round(w * drag.ratio); renderItem(drag.id); }
   else if (drag.kind === 'marquee') { const m = $('#marquee'), x = Math.min(drag.sx, e.clientX), y = Math.min(drag.sy, e.clientY), w = Math.abs(e.clientX - drag.sx), h = Math.abs(e.clientY - drag.sy); Object.assign(m.style, { display: 'block', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); const [x0, y0] = toWorld(x, y), [x1, y1] = toWorld(x + w, y + h), hit = []; for (const id of els.keys()) { const b = box(id); if (b && b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0) hit.push(id); } select(hit); }

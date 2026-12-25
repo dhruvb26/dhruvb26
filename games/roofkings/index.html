@@ -386,6 +386,8 @@ function botThink(f, dt) {
   else { mx = -dy / d * ai.strafe; my = dx / d * ai.strafe; }
   const mm = Math.hypot(mx, my) || 1; mx /= mm; my /= mm;
   if (f.falling || !onPlatform(f.x + mx * 1.8, f.y + my * 1.8)) { const c = Math.hypot(f.x, f.y) || 1; mx = -f.x / c; my = -f.y / c; }
+  const ease = Math.min(1, dt * 7); ai.mx = (ai.mx || 0) + (mx - (ai.mx || 0)) * ease; ai.my = (ai.my || 0) + (my - (ai.my || 0)) * ease;   // steer smoothly: no snapping between two headings
+  const steer = Math.hypot(ai.mx, ai.my); if (steer < 0.3) { mx = 0; my = 0; } else { mx = ai.mx / steer; my = ai.my / steer; }
   inp.mx = mx; inp.my = my; inp.b = false;
   if (f.falling) { inp.b = f.char.canAirB && f.z < -0.6; inp.a = false; return; }
   if (ai.holdA > 0) { ai.holdA -= dt; inp.a = true; if (heavy) { inp.mx = 0; inp.my = 0; } return; }
@@ -913,7 +915,7 @@ function pose(f, moving) {
   const stand = { row: 0, col: IDLE_COL[(Math.round(Math.atan2(sy, sx) / 0.7854) + 8) % 8], flip: false };
   if (f.falling || f.dropping || f.stun > 0 || f.pop > 0) return stand;
   const n = a.n[3 + back];
-  if (f.charging && f.charge > 0.05) return { row: 3 + back, col: a.wind[f.charge > f.char.holdAt ? (time * 12 | 0) & 1 : 0], flip };
+  if (f.charging && f.charge > 0.05) return { row: 3 + back, col: a.wind[f.charge > f.char.holdAt ? (time * 6 | 0) & 1 : 0], flip };
   if (f.dash) return { row: 1 + back, col: 2, flip };
   if (acting < 0.36) {                                             // a tap plays the whole swing; a released hold skips the wind-up
     const from = f.act.kind === 'hold' ? a.wind[1] + 1 : 1;
@@ -937,7 +939,8 @@ function drawGroundMarks(f) {                                                   
 }
 function drawFighter(f) {
   const a = SPR[f.char.id]; if (f.dead > 0 || !a) return;
-  const [x, y] = iso(f.x, f.y, f.z), moving = Math.hypot(f.vx, f.vy) > 0.5 && !f.falling, P = pose(f, moving);
+  if (Math.hypot(f.vx, f.vy) > 0.5) f.movedAt = time;
+  const [x, y] = iso(f.x, f.y, f.z), moving = time - (f.movedAt ?? -9) < 0.14 && !f.falling, P = pose(f, moving);   // the walk cycle lingers a moment, so the sprite never flickers between walking and standing
   if (f.charging && f.charge > f.char.holdAt && !f.char.channel) {                  // Ripcord aim line
     const [ax, ay] = aimDir(f), a0 = iso(f.x, f.y, 0.9), b = iso(f.x + ax * 7.6, f.y + ay * 7.6, 0.9), t = time * 30 | 0;
     plotLine(a0[0], a0[1], b[0], b[1], (px, py, n) => { if ((n - t % 6 + 6) % 6 < 3) { dot(px, py + 1, 1, 1, 'n1'); dot(px, py, 1, 1, 's7'); } });
