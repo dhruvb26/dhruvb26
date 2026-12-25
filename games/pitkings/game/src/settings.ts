@@ -1,57 +1,22 @@
-/** The player's preferences, saved on this device. */
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
-import type { GameOptions } from "./game/game";
-
+/** How the game runs. There is no settings screen: change the defaults here. */
 export interface Settings {
-	stickSide: "left" | "right";
-	/** 1 to 10. */
-	buttonSize: number;
-	holdToCharge: boolean;
-	vibration: boolean;
-	/** 0 to 10. Nothing plays yet: v0.1 has no sound. */
-	music: number;
-	effects: number;
-	pixelScale: GameOptions["pixelScale"];
-	camera: GameOptions["camera"];
+	/** How much of the colosseum is on screen. Keys 1, 2 and 3 change it while playing. */
+	camera: "close" | "normal" | "wide";
 	screenShake: boolean;
+	/** No white flashes and no fast blinking. */
 	reduceFlashes: boolean;
+	/** Hold A to charge. When off, a double tap starts a charge that runs by itself. */
+	holdToCharge: boolean;
+	/** Touch controls: which thumb steers, and how large the buttons are (1 to 10). */
+	stickSide: "left" | "right";
+	buttonSize: number;
 }
 
-const DEFAULTS: Settings = {
-	stickSide: "left",
-	buttonSize: 5,
-	holdToCharge: true,
-	vibration: true,
-	music: 6,
-	effects: 8,
-	pixelScale: "auto",
+export const SETTINGS: Readonly<Settings> = {
 	camera: "normal",
 	screenShake: true,
 	reduceFlashes: false,
+	holdToCharge: true,
+	stickSide: "left",
+	buttonSize: 5,
 };
-
-interface SettingsStore extends Settings {
-	change: (changes: Partial<Settings>) => void;
-	reset: () => void;
-}
-
-export const useSettings = create<SettingsStore>()(
-	persist(
-		(set) => ({
-			...DEFAULTS,
-			change: (changes) => set(changes),
-			reset: () => set(DEFAULTS),
-		}),
-		{ name: "rimfall-settings", version: 1 },
-	),
-);
-
-export const gameOptions = (settings: Settings): GameOptions => ({
-	holdToCharge: settings.holdToCharge,
-	vibration: settings.vibration,
-	pixelScale: settings.pixelScale,
-	camera: settings.camera,
-	screenShake: settings.screenShake,
-	reduceFlashes: settings.reduceFlashes,
-});

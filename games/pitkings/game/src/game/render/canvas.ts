@@ -82,3 +82,20 @@ export function ellipseSpans(
 		if (half > 0) span(centreX - half, centreY + y, half * 2);
 	}
 }
+
+/** A copy with every pixel repainted: `paint` changes the four channels in place. */
+export function repaint(
+	source: HTMLCanvasElement,
+	paint: (pixel: Uint8ClampedArray, x: number, y: number) => void,
+): HTMLCanvasElement {
+	const { width, height } = source;
+	const canvas = createCanvas(width, height);
+	const context = context2d(canvas);
+	context.drawImage(source, 0, 0);
+	const image = context.getImageData(0, 0, width, height);
+	for (let i = 0; i < width * height; i++) {
+		paint(image.data.subarray(i * 4, i * 4 + 4), i % width, Math.floor(i / width));
+	}
+	context.putImageData(image, 0, 0);
+	return canvas;
+}

@@ -1,6 +1,4 @@
 import type { Input, World } from "../types";
-import { updateBot } from "./bot";
-import { updateDragons } from "./dragon";
 import { updateEffects } from "./effects";
 import { updateFighter } from "./fighters";
 import { updateShots } from "./shots";
@@ -23,8 +21,8 @@ export function step(world: World, playerInput: Input, dt: number = STEP): void 
 	world.clock += dt;
 	for (const fighter of world.fighters) {
 		if (!fighter.isBot) fighter.input = playerInput;
-		else if (world.practice && world.rivalMode === "still") fighter.input = idleInput();
-		else updateBot(world, fighter, dt);
+		else if (world.training) fighter.input = idleInput();
+		else fighter.hero.think(world, fighter, dt);
 	}
 	// Whoever moves first is at a slight disadvantage, so take turns.
 	const [first, second] = world.fighters;
@@ -33,7 +31,7 @@ export function step(world: World, playerInput: Input, dt: number = STEP): void 
 		updateFighter(world, fighter, dt);
 	}
 	updateShots(world, dt);
-	updateDragons(world, dt);
+	world.summons = world.summons.filter((summon) => summon.advance(dt));
 
 	if (world.endTimer > 0) {
 		world.endTimer -= dt;

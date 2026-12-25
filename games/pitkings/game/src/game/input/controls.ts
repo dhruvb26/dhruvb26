@@ -1,5 +1,5 @@
 /** Keyboard and touch, merged into the one Input the simulation reads. */
-import type { Input } from "../types";
+import type { Button, Input } from "../types";
 
 const KEYS = {
 	left: ["KeyA", "ArrowLeft"],
@@ -11,14 +11,11 @@ const KEYS = {
 	special: ["KeyE", "KeyL", "ShiftLeft", "ShiftRight"],
 };
 
-const BUTTONS = ["a", "b", "special"] as const;
-export type Button = (typeof BUTTONS)[number];
-
-/** Arrow keys keep working on focused sliders instead of being swallowed by the game. */
-const isAdjustingSlider = (event: KeyboardEvent) =>
-	event.target instanceof HTMLInputElement && event.code.startsWith("Arrow");
+const BUTTONS: Button[] = ["a", "b", "special"];
 
 export class Controls {
+	/** Off where the arrow keys choose from a list instead. */
+	arrowsSteer = true;
 	/** Held keys by `KeyboardEvent.code`. */
 	readonly keys: Record<string, boolean> = {};
 	private readonly stick = { x: 0, y: 0 };
@@ -82,8 +79,10 @@ export class Controls {
 	}
 
 	private readonly onKeyDown = (event: KeyboardEvent) => {
-		if (isAdjustingSlider(event)) return;
-		if (event.code.startsWith("Arrow")) event.preventDefault();
+		if (event.code.startsWith("Arrow")) {
+			event.preventDefault();
+			if (!this.arrowsSteer) return;
+		}
 		if (!event.repeat) {
 			for (const button of BUTTONS) {
 				if (KEYS[button].includes(event.code)) this.tapped[button] = true;

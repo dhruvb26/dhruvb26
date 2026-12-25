@@ -1,7 +1,6 @@
 import { type RefObject, useEffect, useState } from "react";
 import { Game } from "../game/game";
 import type { Fighter } from "../game/types";
-import { gameOptions, useSettings } from "../settings";
 
 declare global {
 	interface Window {
@@ -14,10 +13,9 @@ declare global {
 	}
 }
 
-/** Create the game on a canvas for as long as the component is mounted, with the saved settings. */
+/** Create the game on a canvas for as long as the component is mounted. */
 export function useGame(canvasRef: RefObject<HTMLCanvasElement | null>): Game | null {
 	const [game, setGame] = useState<Game | null>(null);
-
 	useEffect(() => {
 		if (!canvasRef.current) return;
 		const created = new Game(canvasRef.current);
@@ -34,20 +32,5 @@ export function useGame(canvasRef: RefObject<HTMLCanvasElement | null>): Game | 
 			window.__game = undefined;
 		};
 	}, [canvasRef]);
-
-	const settings = useSettings();
-	useEffect(() => game?.setOptions(gameOptions(settings)), [game, settings]);
-
-	// The stylesheets read these two.
-	const { buttonSize, reduceFlashes } = settings;
-	useEffect(() => {
-		const root = document.documentElement;
-		root.style.setProperty("--button-scale", String(buttonScale(buttonSize)));
-		root.toggleAttribute("data-calm", reduceFlashes);
-	}, [buttonSize, reduceFlashes]);
-
 	return game;
 }
-
-/** Button size 5 is the designed size; each step adds or removes 6%. */
-const buttonScale = (size: number) => 0.7 + size * 0.06;

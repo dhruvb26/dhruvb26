@@ -1,5 +1,6 @@
-import { RULES, VYRE } from "../rules";
-import type { Fighter, HitPower, Vec, World } from "../types";
+import { RULES, shoveSpeed } from "../rules";
+import type { Fighter, Vec, World } from "../types";
+import { type Hit, percent } from "../vocab";
 import { addShake, burst, cheer } from "./effects";
 import { direction } from "./math";
 import { rival } from "./world";
@@ -11,41 +12,36 @@ export function aimDirection(world: World, fighter: Fighter): Vec {
 	if (target.dead > 0) return facing;
 	const toTarget = direction(fighter, target);
 	const alignment = toTarget.x * facing.x + toTarget.y * facing.y;
-	return fighter.isBot || alignment > RULES.aimAssist ? toTarget : facing;
+	return fighter.isBot || alignment > RULES.aimHelp ? toTarget : facing;
 }
 
 const fillMeter = (fighter: Fighter, amount: number) => {
 	fighter.special = Math.min(1, fighter.special + amount);
 };
 
-/** Knockback speed (m/s) from which a hit throws big sparks and gets the crowd going. */
-const HARD_HIT = 12;
-
 /** Shove `target` along the unit vector `push`. Returns false if they could not be hit. */
-export function applyHit(world: World, target: Fighter, push: Vec, power: HitPower): boolean {
+export function applyHit(world: World, target: Fighter, push: Vec, hit: Hit): boolean {
 	if (target.invuln > 0 || target.dead > 0 || target.dash) return false;
 
-	const speed = (power.base + (power.scale * target.dmg) / 100) / target.char.weight;
-
+	const speed = shoveSpeed(hit, target.dmg, target.hero.body.weight);
 	target.knockX = push.x * speed;
 	target.knockY = push.y * speed;
-	target.stun = 0.14 + speed * 0.022;
+	target.stun = RULES.stunned + speed * RULES.stunnedPerSpeed;
 	target.charging = false;
-	target.dmg += power.damage;
-	const { chargeDealt, chargeTaken } = VYRE.moves.special;
+	target.dmg = percent(target.dmg + hit.damage);
 	const dealer = rival(world, target);
-	fillMeter(target, power.damage * chargeTaken);
-	// A dragon does not pay for the next one.
-	if (!world.dragons.some(({ owner }) => owner === dealer)) {
-		fillMeter(dealer, power.damage * chargeDealt);
+	fillMeter(target, hit.damage * target.hero.moves.special.tune.fillsBy.taking);
+	// A super does not pay for the next one.
+	if (!world.summons.some(({ owner }) => owner === dealer)) {
+		fillMeter(dealer, hit.damage * dealer.hero.moves.special.tune.fillsBy.dealing);
 	}
 	target.hitFlash = 0.18;
 
 	const { x, y } = target;
-	world.freeze = Math.min(0.11, 0.03 + speed * 0.004);
+	world.freeze = Math.min(RULES.hitStopAtMost, RULES.hitStop + speed * RULES.hitStopPerSpeed);
 	addShake(world, 3 + speed * 0.5);
-	burst(world, { x, y, z: 1 }, 8 + Math.floor(speed), speed > HARD_HIT ? "impact" : "hit");
-	if (speed > HARD_HIT) cheer(world, "hit", x, y);
+	burst(world, { x, y, z: 1 }, 8 + Math.floor(speed), speed > RULES.hardHit ? "impact" : "hit");
+	if (speed > RULES.hardHit) cheer(world, "hit", x, y);
 	world.texts.push({ kind: "hit", x, y, z: 2.2, life: 0.7, text: `${Math.round(target.dmg)}%` });
 	return true;
 }

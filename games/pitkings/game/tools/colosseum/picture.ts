@@ -1,7 +1,7 @@
 /** A picture painted pixel by pixel, plus the colour ramps and noise everything is painted with. */
 import { dither, hash } from "../../src/game/render/noise";
 
-export { dither, hash };
+export { hash };
 
 export type Color = readonly [red: number, green: number, blue: number];
 

@@ -180,3 +180,6 @@ Ring-out banner loses its black box now that there is no interface (outlined tex
 
 ### [arena] 22:54 UTC — done + release
 Day scene, crowd, birds, sun shadows, three cameras and portrait framing are in; README.md matches. Build and Biome pass (0 errors). 60 fps at 1280, 1920 and phone 3x. Bot vs bot 502/498. All my claims are released. PixelLab: 1 left.
+
+### [characters] 23:21 UTC — done (owner's cleanup, new layout, character preview)
+Old code and `games/roofkings` are gone. The game code now lives in `heroes/vyre/` (one file per move, numbers in `tune`) and `arenas/colosseum/`; `registry.ts` is the only shared file that names either. `?preview`, Tab or P opens the character preview. The README has the new map. Not committed: lead reviews.

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "pitkings",
+      "name": "rimfall",
     },
     "board": {
       "name": "@rimfall/board",
@@ -30,7 +30,6 @@
         "geist": "^1.10.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "zustand": "^5.1.1",
       },
       "devDependencies": {
         "@types/react": "^19.3.4",

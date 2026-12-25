@@ -6,7 +6,7 @@
  * crowd.png and crowd-seats.json.
  */
 import { writeFileSync } from "node:fs";
-import { SCENE } from "../../src/game/render/arena/stage";
+import { SCENE } from "../../src/game/arenas/colosseum/stage";
 import { ACROSS } from "../../src/game/render/view";
 import {
 	BAY,
@@ -28,7 +28,7 @@ import { loadPng, savePng } from "./png";
 import { paintStone } from "./stone";
 
 const { width, height, centreX, centreY } = SCENE;
-const assets = new URL("../../src/assets/", import.meta.url).pathname;
+const assets = new URL("../../src/game/arenas/colosseum/", import.meta.url).pathname;
 const plants = loadPng(new URL("./plants.png", import.meta.url).pathname);
 /** Tufts, flowers and hanging ivy in plants.png: left edge, width, height. */
 const PLANTS = {

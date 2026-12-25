@@ -3,10 +3,9 @@
  * and only drifts a little with the fight. When it does not, the camera follows the fight.
  */
 import { clamp } from "../engine/math";
-import { ARENA } from "../rules";
+import { PLATFORM } from "../rules";
 import type { Fighter, Vec, World } from "../types";
-import { SCENE, STAGE } from "./arena/stage";
-import { projectFromCentre, type View } from "./view";
+import { PLATFORM_SIZE, projectFromCentre, type View } from "./view";
 
 /** How fast the camera catches up, per second. */
 const CATCH_UP = 4;
@@ -19,11 +18,11 @@ const EYE_HEIGHT = 14;
 
 /** What the camera tries to keep on screen around the platform's centre. */
 const FRAMED = {
-	left: STAGE.radiusX + 14,
-	right: STAGE.radiusX + 14,
+	left: PLATFORM_SIZE.radiusX + 14,
+	right: PLATFORM_SIZE.radiusX + 14,
 	/** Room for a fighter standing on the far rim. */
-	top: STAGE.radiusY + 62,
-	bottom: STAGE.radiusY + 28,
+	top: PLATFORM_SIZE.radiusY + 62,
+	bottom: PLATFORM_SIZE.radiusY + 28,
 };
 
 export class Camera {
@@ -32,21 +31,21 @@ export class Camera {
 	private following: World["fighters"] | null = null;
 
 	/** Move toward the action and return where the platform's centre is now on screen. */
-	update(view: View, world: World, elapsed: number, shake: Vec): Vec {
+	update(view: View, world: World, skyHeight: number, elapsed: number, shake: Vec): Vec {
 		const target = lookAt(view, world.fighters);
 		const isNewMatch = this.following !== world.fighters;
 		const share = isNewMatch ? 1 : 1 - Math.exp(-CATCH_UP * elapsed);
 		this.following = world.fighters;
 		this.focus.x += (target.x - this.focus.x) * share;
 		this.focus.y += (target.y - this.focus.y) * share;
-		const { clearWidth, clearTop, clearBottom } = view;
-		// Spare height goes above the platform, where the stands and the sky are.
-		const x = placeAxis(this.focus.x, 0, clearWidth, FRAMED.left, FRAMED.right, 0.5);
+		const { width, clearLeft, clearBottom } = view;
+		// Spare height goes above the platform, where the arena and the sky are.
+		const x = placeAxis(this.focus.x, clearLeft, width, FRAMED.left, FRAMED.right, 0.5);
 		// On upright phones it is lower, or the touch controls would cover the near rim.
 		const rest = view.height > view.width ? 0.5 : 0.9;
-		const y = placeAxis(this.focus.y, clearTop, clearBottom, FRAMED.top, FRAMED.bottom, rest);
-		// On tall screens, leave the spare height to the meadow rather than to an empty sky.
-		const highest = Math.max(clearTop + FRAMED.top, SCENE.centreY);
+		const y = placeAxis(this.focus.y, 0, clearBottom, FRAMED.top, FRAMED.bottom, rest);
+		// On tall screens, leave the spare height below rather than to an empty sky.
+		const highest = Math.max(FRAMED.top, skyHeight);
 		return { x: Math.round(x + shake.x), y: Math.round(Math.min(y, highest) + shake.y) };
 	}
 }
@@ -55,8 +54,8 @@ export class Camera {
 function lookAt(view: View, [player, rival]: World["fighters"]): Vec {
 	const a = groundPoint(player) ?? groundPoint(rival) ?? { x: 0, y: 0 };
 	const b = groundPoint(rival) ?? a;
-	const lead = Math.max(0, view.clearWidth / 2 - SIDE_MARGIN);
-	const leadDown = (view.clearBottom - view.clearTop) * 0.25;
+	const lead = Math.max(0, (view.width - view.clearLeft) / 2 - SIDE_MARGIN);
+	const leadDown = view.clearBottom * 0.25;
 	return {
 		x: a.x + clamp((b.x - a.x) / 2, -lead, lead),
 		y: a.y + clamp((b.y - a.y) / 2, -leadDown, leadDown) - EYE_HEIGHT,
@@ -66,7 +65,7 @@ function lookAt(view: View, [player, rival]: World["fighters"]): Vec {
 /** Where a fighter stands on screen. Whoever flies off is only followed as far as the edge. */
 function groundPoint({ x, y, dead, eliminated }: Fighter): Vec | null {
 	if (dead > 0 || eliminated) return null;
-	const inside = Math.min(1, ARENA.radius / (Math.hypot(x, y) || 1));
+	const inside = Math.min(1, PLATFORM.radius / (Math.hypot(x, y) || 1));
 	const [screenX, screenY] = projectFromCentre(x * inside, y * inside);
 	return { x: screenX, y: screenY };
 }

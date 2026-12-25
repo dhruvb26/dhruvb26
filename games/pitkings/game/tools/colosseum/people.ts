@@ -2,9 +2,9 @@
 import { type Color, Picture, RAMPS, type RampName } from "./picture";
 
 /** One cell of the sheet. Columns: pose x view x light. Rows: looks. */
-export const CELL = { width: 15, height: 20 };
+const CELL = { width: 15, height: 20 };
 /** Two idle poses, then two with the arms up. */
-export const POSES = 4;
+const POSES = 4;
 
 type Hat = "brim" | "plume" | "hood" | "veil" | "cap" | "bare" | "long" | "tonsure" | "straw";
 interface Look {

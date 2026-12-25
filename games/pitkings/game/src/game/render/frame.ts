@@ -1,23 +1,41 @@
+import type { ArenaArt } from "../arenas/define";
 import { lerp } from "../engine/math";
+import type { Hero, HeroEffects } from "../heroes/define";
 import type { Fighter, Position, Shot, Vec, World } from "../types";
-import type { Arena } from "./arena/arena";
-import { STAGE, stageHalfWidth } from "./arena/stage";
 import { type Context2D, ellipseSpans } from "./canvas";
 import { type ColorName, PALETTE } from "./palette";
-import type { FighterSheets } from "./sprites";
-import { type PlacedView, project, SQUASH } from "./view";
+import type { FighterSheet, FighterSheets } from "./sprites";
+import { PLATFORM_SIZE, type PlacedView, project, SQUASH } from "./view";
+
+/** A hero's sprites in both outfits, and what it draws around them. */
+export interface HeroArt {
+	sheets: FighterSheets;
+	effects: HeroEffects;
+}
 
 /** Everything a drawing function needs for one frame. */
 export interface Frame {
 	context: Context2D;
 	view: PlacedView;
 	world: World;
-	arena: Arena;
-	sheets: FighterSheets;
+	arena: ArenaArt;
+	heroes: Map<Hero, HeroArt>;
 	/** How far we are between the last two simulation steps, 0..1. */
 	blend: number;
 	/** Reduce flashes: no white flashes, no fast blinking. */
 	calm: boolean;
+}
+
+export function effectsOf({ heroes }: Frame, { hero }: Fighter): HeroEffects {
+	const art = heroes.get(hero);
+	if (!art) throw new Error(`The art of ${hero.name} is not loaded`);
+	return art.effects;
+}
+
+export function sheetOf({ heroes }: Frame, { hero, slot }: Fighter): FighterSheet {
+	const art = heroes.get(hero);
+	if (!art) throw new Error(`The art of ${hero.name} is not loaded`);
+	return art.sheets[slot];
 }
 
 /** Paint a rectangle of palette colour, snapped to the pixel grid. */
@@ -46,30 +64,27 @@ export const smoothShot = ({ blend }: Frame, { previous, x, y }: Shot): Vec => (
 
 export const toScreen = ({ view }: Frame, { x, y }: Vec, z = 0) => project(view, x, y, z);
 
-/** Where the arena picture's top left corner is on screen. */
-export const stageCorner = ({ view }: Frame) => ({
-	left: view.centreX - STAGE.centreX,
-	top: view.centreY - STAGE.centreY,
-});
-
 /**
  * Shadow on the floor: show a circle of a darker copy of the picture. It
  * keeps hard pixel edges, and stops at the platform's edge. `radius` is in logical pixels.
  */
-export function floorPatch(
+function floorPatch(
 	frame: Frame,
 	layer: HTMLCanvasElement,
 	centreX: number,
 	centreY: number,
 	radius: number,
 ): void {
-	const { left, top } = stageCorner(frame);
+	const { stage } = frame.arena;
+	const left = frame.view.centreX - stage.centreX;
+	const top = frame.view.centreY - stage.centreY;
 	ellipseSpans(centreX, centreY, radius, radius * SQUASH, (x, y, width) => {
 		const row = Math.round(y - top);
-		const half = stageHalfWidth(row);
-		const from = Math.max(Math.round(x - left), Math.ceil(STAGE.centreX - half));
-		const to = Math.min(Math.round(x - left) + width, Math.floor(STAGE.centreX + half));
-		if (row < 0 || row >= STAGE.height || to <= from) return;
+		const down = (row - stage.centreY) / PLATFORM_SIZE.radiusY;
+		const half = PLATFORM_SIZE.radiusX * Math.sqrt(Math.max(0, 1 - down ** 2));
+		const from = Math.max(Math.round(x - left), Math.ceil(stage.centreX - half));
+		const to = Math.min(Math.round(x - left) + width, Math.floor(stage.centreX + half));
+		if (row < 0 || row >= stage.height || to <= from) return;
 		frame.context.drawImage(layer, from, row, to - from, 1, from + left, y, to - from, 1);
 	});
 }

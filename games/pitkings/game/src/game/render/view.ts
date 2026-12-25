@@ -2,34 +2,32 @@
  * How the world maps to the screen. Everything is drawn into one low-resolution buffer and scaled
  * up, by a whole number wherever possible, so there is a single pixel grid.
  */
-import { ARENA } from "../rules";
-import { STAGE } from "./arena/stage";
+import { PLATFORM } from "../rules";
 
+/** Every arena paints its platform this large, to the outer edge of the kerb (logical pixels). */
+export const PLATFORM_SIZE = { radiusX: 197, radiusY: 132.5 } as const;
 /** Logical pixels per metre straight across the screen, straight down it, and up into the air. */
-export const ACROSS = STAGE.radiusX / ARENA.radius;
-export const DOWN = STAGE.radiusY / ARENA.radius;
+export const ACROSS = PLATFORM_SIZE.radiusX / PLATFORM.radius;
+export const DOWN = PLATFORM_SIZE.radiusY / PLATFORM.radius;
 const UP = 24;
 /** Height of a ground circle on screen divided by its width. */
 export const SQUASH = DOWN / ACROSS;
 
-/** How much of the colosseum each camera setting shows at least, in logical pixels. */
+/** How much of the arena each camera setting shows at least, in logical pixels. */
 const SHOWN = {
 	/** A tight view of the fight; the camera follows it across the platform. */
 	close: { width: 230, height: 200 },
 	/** The whole platform and the first rows of the stands. */
 	normal: { width: 600, height: 330 },
-	/** Everything up to the skyline. */
+	/** The arena and what is around it. */
 	wide: { width: 850, height: 500 },
 };
 /** Upright phones are too narrow for the numbers above, so they only promise a width. */
 const SHOWN_UPRIGHT = { close: 230, normal: 290, wide: 440 };
-/** A chosen pixel scale may crop more than any camera setting, down to this. */
-const LEAST_SHOWN = { width: 96, height: 72 };
 
-/** CSS pixels the interface covers along the sides of the screen. */
+/** CSS pixels a panel covers along the sides of the screen. */
 export interface Insets {
-	top: number;
-	right: number;
+	left: number;
 	bottom: number;
 }
 
@@ -41,8 +39,6 @@ export interface Viewport {
 	/** The camera frames the fight in what these leave free. */
 	insets: Insets;
 	camera: keyof typeof SHOWN;
-	/** CSS pixels per art pixel, or "auto" to let the camera setting decide. */
-	pixelScale: "auto" | number;
 }
 
 export interface View {
@@ -50,9 +46,8 @@ export interface View {
 	width: number;
 	height: number;
 	zoom: number;
-	/** The part of the buffer no interface covers. It starts at the left edge. */
-	clearWidth: number;
-	clearTop: number;
+	/** The part of the buffer that no panel covers starts here and ends here. */
+	clearLeft: number;
 	clearBottom: number;
 	/** Physical pixels. */
 	deviceWidth: number;
@@ -69,19 +64,16 @@ export interface PlacedView extends View {
 
 /**
  * Whole numbers keep every art pixel the same size. Small screens would jump straight from 2x to
- * 1x, so half steps are allowed between those, and tiny previews scale freely.
+ * 1x, so half steps are allowed between those.
  */
 function crispZoom(zoom: number): number {
 	if (zoom >= 2) return Math.floor(zoom);
 	return zoom >= 1 ? Math.floor(zoom * 2) / 2 : zoom;
 }
 
-function chooseZoom({ camera, pixelScale, pixelRatio }: Viewport, width: number, height: number) {
+function chooseZoom(camera: Viewport["camera"], width: number, height: number): number {
 	const fitting = (area: { width: number; height: number }) =>
 		Math.min(width / area.width, height / area.height);
-	if (pixelScale !== "auto") {
-		return Math.max(1, Math.round(Math.min(pixelScale * pixelRatio, fitting(LEAST_SHOWN))));
-	}
 	if (camera === "close") {
 		// However large the screen is, stay close enough to feel in the middle of it.
 		const cover = Math.ceil(Math.max(width / 512, height / 288));
@@ -90,11 +82,10 @@ function chooseZoom({ camera, pixelScale, pixelRatio }: Viewport, width: number,
 	return crispZoom(height > width ? width / SHOWN_UPRIGHT[camera] : fitting(SHOWN[camera]));
 }
 
-export function computeView(viewport: Viewport): View {
-	const { width, height, pixelRatio, insets } = viewport;
+export function computeView({ width, height, pixelRatio, insets, camera }: Viewport): View {
 	const deviceWidth = Math.max(1, Math.round(width * pixelRatio));
 	const deviceHeight = Math.max(1, Math.round(height * pixelRatio));
-	const zoom = chooseZoom(viewport, deviceWidth, deviceHeight);
+	const zoom = chooseZoom(camera, deviceWidth, deviceHeight);
 	const logicalWidth = Math.ceil(deviceWidth / zoom);
 	const logicalHeight = Math.ceil(deviceHeight / zoom);
 	const perCssPixel = pixelRatio / zoom;
@@ -102,8 +93,7 @@ export function computeView(viewport: Viewport): View {
 		width: logicalWidth,
 		height: logicalHeight,
 		zoom,
-		clearWidth: Math.round(logicalWidth - insets.right * perCssPixel),
-		clearTop: Math.round(insets.top * perCssPixel),
+		clearLeft: Math.round(insets.left * perCssPixel),
 		clearBottom: Math.round(logicalHeight - insets.bottom * perCssPixel),
 		deviceWidth,
 		deviceHeight,

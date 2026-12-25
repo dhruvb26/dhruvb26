@@ -1,14 +1,14 @@
 /**
- * Fighter sprite sheets, made with PixelLab and cut to a fixed palette.
+ * Fighter sprite sheets. Every hero's picture has the same rows.
  *
  * Rows: 0 standing in 8 directions (S, SE, E, NE, N, NW, W, SW), 1 walk front, 2 walk back,
  * 3 attack front, 4 attack back. "Front" faces down-right and "back" up-right; both are mirrored
  * to face left.
  */
-import vyreUrl from "../../assets/vyre.png";
-import { sunlit } from "./arena/light";
-import { type Context2D, canvasFrom, context2d, createCanvas, loadImage, mirrored } from "./canvas";
-import { FLAMES, PALETTE } from "./palette";
+import type { Arena } from "../arenas/define";
+import type { Hero } from "../heroes/define";
+import { type Context2D, canvasFrom, loadImage, mirrored, repaint } from "./canvas";
+import { PALETTE } from "./palette";
 
 interface SheetLayout {
 	cellWidth: number;
@@ -23,16 +23,9 @@ interface SheetLayout {
 	windUp: [number, number];
 }
 
-const VYRE: SheetLayout & { url: string } = {
-	url: vyreUrl,
-	cellWidth: 67,
-	cellHeight: 85,
-	footX: 27,
-	footY: 71,
-	columns: 9,
-	frames: [8, 8, 8, 9, 7],
-	windUp: [2, 3],
-};
+export interface Atlas extends SheetLayout {
+	url: string;
+}
 
 /** A whole sheet and its mirror image. */
 interface Skin {
@@ -62,37 +55,28 @@ export interface Pose {
 	flip: boolean;
 }
 
-/** Change opaque pixels in place: `paint` receives the pixel buffer and the pixel's offset. */
+/** Repaint the opaque pixels, and mirror the result. */
 function recolour(
 	source: HTMLCanvasElement,
-	paint: (pixels: Uint8ClampedArray, offset: number, x: number, y: number) => void,
+	paint: (pixel: Uint8ClampedArray, x: number, y: number) => void,
 ): Skin {
-	const canvas = createCanvas(source.width, source.height);
-	const context = context2d(canvas);
-	context.drawImage(source, 0, 0);
-	const image = context.getImageData(0, 0, canvas.width, canvas.height);
-	const { data } = image;
-	for (let offset = 0; offset < data.length; offset += 4) {
-		const index = offset / 4;
-		if (data[offset + 3] === 0) continue;
-		paint(data, offset, index % canvas.width, Math.floor(index / canvas.width));
-	}
-	context.putImageData(image, 0, 0);
-	return { right: canvas, left: mirrored(canvas) };
+	const right = repaint(source, (pixel, x, y) => {
+		if (pixel[3] > 0) paint(pixel, x, y);
+	});
+	return { right, left: mirrored(right) };
 }
 
 /** In the dark red and green fade faster than blue. */
 const tinted = (source: HTMLCanvasElement, red: number, green: number, blue: number): Skin =>
-	recolour(source, (pixels, offset) => {
-		pixels[offset] *= red;
-		pixels[offset + 1] *= green;
-		pixels[offset + 2] *= blue;
+	recolour(source, (pixel) => {
+		pixel[0] *= red;
+		pixel[1] *= green;
+		pixel[2] *= blue;
 	});
 
 const flashed = (source: HTMLCanvasElement): Skin =>
-	recolour(source, (pixels, offset) => {
-		const brightness = pixels[offset] + pixels[offset + 1] + pixels[offset + 2];
-		if (brightness > 140) pixels.set([255, 253, 240], offset);
+	recolour(source, (pixel) => {
+		if (pixel[0] + pixel[1] + pixel[2] > 140) pixel.set([255, 253, 240]);
 	});
 
 const opaque = (hex: string) => {
@@ -102,39 +86,25 @@ const opaque = (hex: string) => {
 
 const silhouette = (source: HTMLCanvasElement, flame: string): Skin => {
 	const channels = opaque(flame);
-	return recolour(source, (pixels, offset) => pixels.set(channels, offset));
+	return recolour(source, (pixel) => pixel.set(channels));
 };
 
 const ghosted = (source: HTMLCanvasElement, flame: string): Skin => {
 	const channels = opaque(flame);
-	return recolour(source, (pixels, offset, x, y) => {
-		if ((x + y) % 2) pixels.set(channels, offset);
-		else pixels[offset + 3] = 0;
+	return recolour(source, (pixel, x, y) => {
+		if ((x + y) % 2) pixel.set(channels);
+		else pixel[3] = 0;
 	});
 };
 
-/**
- * The rival's colours: every blue turns grey. Bright cloth and flames go to white and dark cloth
- * to charcoal; skin stays as it is. `whiten` 0 keeps the original light and shade instead.
- */
-export const inRivalColours = (source: HTMLCanvasElement, whiten = 118): HTMLCanvasElement =>
-	recolour(source, (pixels, offset) => {
-		const [red, green, blue] = pixels.subarray(offset, offset + 3);
-		if (blue <= red + 6) return;
-		const light = red * 0.25 + green * 0.5 + blue * 0.25;
-		const isVivid = blue > 150 && blue - red > 60;
-		const grey = isVivid ? whiten + light * (1 - whiten / 268) : light * 0.95;
-		pixels.set([grey * 0.98, grey * 0.985, Math.min(255, grey * 1.04 + 3)], offset);
-	}).right;
-
-async function loadSheet(slot: 0 | 1): Promise<FighterSheet> {
-	const { url, ...layout } = VYRE;
-	const picture = canvasFrom(await loadImage(url));
-	const base = slot === 0 ? picture : inRivalColours(picture);
-	const [dark, middle, bright] = FLAMES[slot].map((name) => PALETTE[name]);
+const loadSheet = (picture: HTMLCanvasElement, hero: Hero, slot: 0 | 1, light: Arena["light"]) => {
+	const { url: _, ...layout } = hero.atlas;
+	const { dye, flames } = hero.outfits[slot];
+	const base = dye?.(picture) ?? picture;
+	const [dark, middle, bright] = flames.map((name) => PALETTE[name]);
 	return {
 		...layout,
-		inSun: { right: sunlit(base), left: sunlit(mirrored(base)) },
+		inSun: { right: light(base), left: light(mirrored(base)) },
 		inPit: tinted(base, 0.4, 0.35, 0.56),
 		flash: flashed(base),
 		ghost: ghosted(base, middle),
@@ -144,14 +114,11 @@ async function loadSheet(slot: 0 | 1): Promise<FighterSheet> {
 			bright: silhouette(base, bright),
 		},
 	};
-}
+};
 
-let loading: Promise<FighterSheets> | null = null;
-
-/** Loaded once and shared by the match and the settings preview. */
-export function loadFighterSheets(): Promise<FighterSheets> {
-	loading ??= Promise.all([loadSheet(0), loadSheet(1)]);
-	return loading;
+export async function loadFighterSheets(hero: Hero, light: Arena["light"]): Promise<FighterSheets> {
+	const picture = canvasFrom(await loadImage(hero.atlas.url));
+	return [loadSheet(picture, hero, 0, light), loadSheet(picture, hero, 1, light)];
 }
 
 /** Draw one cell with the fighter's feet at (x, y). */

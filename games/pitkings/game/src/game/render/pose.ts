@@ -1,6 +1,6 @@
 /** Chooses the sprite cell for a fighter from what the simulation says they are doing. */
-import { isHolding } from "../engine/fighters";
-import { VYRE } from "../rules";
+import { isHolding, STRIDE } from "../engine/fighters";
+import type { Hero } from "../heroes/define";
 import type { Fighter } from "../types";
 import type { FighterSheet, Pose } from "./sprites";
 
@@ -9,14 +9,16 @@ const ROW = { stand: 0, walkFront: 1, attackFront: 3 };
 const STANDING_COLUMN = [2, 1, 0, 7, 6, 5, 4, 3];
 const EIGHTH = Math.PI / 4;
 /** Seconds a swing stays on screen. */
-const SWING_TIME = 0.36;
+export const SWING_TIME = 0.36;
+/** How fast the legs move at full speed, in frames per second. */
+export const walkRate = ({ body }: Hero) => (body.runs * STRIDE) / EIGHTH;
 /** The walk cycle lingers this long after stopping, so the sprite never flickers between
  * walking and standing when speed hovers around the threshold. */
 const WALK_LINGER = 0.14;
 
 const lastMoved = new WeakMap<Fighter, number>();
 
-export function isWalking(fighter: Fighter, time: number): boolean {
+function isWalking(fighter: Fighter, time: number): boolean {
 	if (Math.hypot(fighter.vx, fighter.vy) > 0.5) lastMoved.set(fighter, time);
 	const sinceMoved = time - (lastMoved.get(fighter) ?? Number.NEGATIVE_INFINITY);
 	return sinceMoved < WALK_LINGER && !fighter.falling;
@@ -36,8 +38,8 @@ export function choosePose(fighter: Fighter, sheet: FighterSheet, time: number):
 	if (helpless) return standing;
 
 	if (fighter.summoning > 0) {
-		// Gather the flame through the wind-up, then hold the open palm out while the dragon passes.
-		const hasStruck = fighter.summoning <= VYRE.moves.special.rooted;
+		// Gather strength through the wind-up, then hold the open palm out while the super goes off.
+		const hasStruck = fighter.summoning <= fighter.hero.moves.special.tune.plantedAfter;
 		const column = hasStruck ? sheet.windUp[1] + 1 : sheet.windUp[Math.floor(time * 6) % 2];
 		return { row: attackRow, column, flip };
 	}

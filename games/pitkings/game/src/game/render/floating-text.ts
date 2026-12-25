@@ -1,12 +1,12 @@
 /**
  * Damage numbers and the ring-out banner. Unlike the art they are drawn at full screen resolution,
- * in the interface's own fonts. Sizes are in CSS pixels.
+ * in the page's own fonts. Sizes are in CSS pixels.
  */
 import { clamp } from "../engine/math";
 import type { FloatingText } from "../types";
 import type { Context2D } from "./canvas";
 import { type Frame, toScreen } from "./frame";
-import { UI_COLORS } from "./palette";
+import { TEXT_COLORS } from "./palette";
 
 const HIT_FONT = '700 18px "Geist Mono", ui-monospace, monospace';
 const BANNER_FONT = '32px "Geist Pixel", ui-monospace, monospace';
@@ -35,8 +35,8 @@ export function drawFloatingText(screen: Context2D, frame: Frame, text: Floating
 function drawOutlined(screen: Context2D, text: string, x: number, y: number, outline: number) {
 	screen.lineJoin = "round";
 	screen.lineWidth = outline;
-	screen.strokeStyle = UI_COLORS.panel;
-	screen.fillStyle = UI_COLORS.text;
+	screen.strokeStyle = TEXT_COLORS.outline;
+	screen.fillStyle = TEXT_COLORS.fill;
 	screen.strokeText(text, x, y);
 	screen.fillText(text, x, y);
 }

@@ -31,7 +31,7 @@ export function cheer(world: World, kind: Cheer["kind"], x: number, y: number): 
 	world.cheers.push({ kind, x, y, age: 0 });
 }
 
-/** Effects keep moving through hit-stop and behind menus. */
+/** Effects keep moving through hit-stop. */
 export function updateEffects(world: World, dt: number): void {
 	const particleGravity = 18;
 	world.shake = Math.max(0, world.shake - dt * 40);

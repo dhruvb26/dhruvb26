@@ -74,24 +74,3 @@ button {
 	height: 100%;
 	image-rendering: pixelated;
 }
-
-/* Something is ready to use. "Reduce flashes" keeps it still. */
-.pulse {
-	animation: pulse 1.6s ease-in-out infinite;
-}
-
-:root[data-calm] .pulse {
-	animation: none;
-}
-
-@keyframes pulse {
-	50% {
-		opacity: 0.75;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.pulse {
-		animation: none;
-	}
-}

@@ -1,5 +1,9 @@
 /** Shared shapes. The simulation reads and writes these; the renderer only reads them. */
 
+import type { Arena } from "./arenas/define";
+import type { Hero } from "./heroes/define";
+import type { Hit, Percent } from "./vocab";
+
 export interface Vec {
 	x: number;
 	y: number;
@@ -13,29 +17,7 @@ export interface Position extends Vec {
 /** A is tap-or-hold, B is instant, special needs a full meter. */
 export type MoveKind = "tap" | "hold" | "b" | "special";
 
-export interface HitPower {
-	damage: number;
-	/** Knockback speed at 0% damage. */
-	base: number;
-	/** Extra knockback speed per 100% damage. */
-	scale: number;
-}
-
-export interface MoveInfo {
-	button: "A" | "B" | "E";
-	title: string;
-	caption: string;
-	cooldown: number;
-}
-
-export interface Character {
-	name: string;
-	weight: number;
-	speed: number;
-	radius: number;
-	holdAt: number;
-	moves: Record<MoveKind, MoveInfo>;
-}
+export type Button = "a" | "b" | "special";
 
 /** One frame of intent, whoever it comes from. Directions are in world space, length 0..1. */
 export interface Input {
@@ -50,11 +32,14 @@ export interface Dash {
 	timeLeft: number;
 	vx: number;
 	vy: number;
-	hit: boolean;
+	/** Hits whoever comes this close, once. */
+	shovesWithin: number;
+	hit: Hit;
+	landed: boolean;
 }
 
 /** What the bot remembers between steps. */
-export interface BotMemory {
+interface BotMemory {
 	/** Seconds until it considers its next attack. */
 	attackIn: number;
 	/** Seconds it will keep A held. */
@@ -68,7 +53,7 @@ export interface BotMemory {
 
 export interface Fighter extends Position {
 	slot: 0 | 1;
-	char: Character;
+	hero: Hero;
 	isBot: boolean;
 	spawn: Vec;
 	/** Position one step ago; the renderer blends between the two. */
@@ -86,7 +71,7 @@ export interface Fighter extends Position {
 	faceY: number;
 
 	/** Damage percent. */
-	dmg: number;
+	dmg: Percent;
 	stocks: number;
 	/** Out of lives. Never comes back this match. */
 	eliminated: boolean;
@@ -99,7 +84,7 @@ export interface Fighter extends Position {
 	cdB: number;
 	/** Super meter, 0..1. Exactly 1 means ready. */
 	special: number;
-	/** Seconds left planted on the spot while calling the dragon. */
+	/** Seconds left planted on the spot during a super. */
 	summoning: number;
 	charging: boolean;
 	/** Seconds A has been held for the current charge. */
@@ -123,32 +108,25 @@ export interface Fighter extends Position {
 	lastMove: { kind: MoveKind; at: number } | null;
 }
 
-export type ShotKind = "bolt" | "cord";
-
 export interface Shot extends Vec {
-	kind: ShotKind;
+	/** Tells the hero how to draw it. */
+	kind: string;
 	owner: Fighter;
 	previous: Vec;
 	vx: number;
 	vy: number;
 	radius: number;
 	life: number;
-	power: HitPower;
+	/** Drags whoever it hits toward the thrower instead of pushing them away. */
+	pulls: boolean;
+	hit: Hit;
 }
 
-/** The super: a spirit that rushes along a winding path through its caster. See engine/dragon.ts. */
-export interface Dragon extends Vec {
+/** What a super leaves on the field. It runs itself; `x` and `y` are where it was called. */
+export interface Summon extends Vec {
 	owner: Fighter;
-	/** Unit direction of the sweep. `x` and `y` are where the caster stood. */
-	aimX: number;
-	aimY: number;
-	/** Which way the path bends first. */
-	bend: 1 | -1;
-	/** Metres between the points where the path crosses its own middle line. */
-	stride: number;
-	/** Seconds since it was called; it sets off once the wind-up is over. */
-	age: number;
-	hit: boolean;
+	/** One step further. Returns false once it is gone. */
+	advance(dt: number): boolean;
 }
 
 export type ParticleKind = "impact" | "hit" | "shot" | "dust";
@@ -175,14 +153,13 @@ export interface Cheer extends Vec {
 	age: number;
 }
 
-export type RivalMode = "still" | "spar";
-
 export interface World {
-	/** Seconds, always advancing (also during hit-freeze and behind menus). */
+	arena: Arena;
+	/** Seconds, always advancing (also during hit-freeze). */
 	time: number;
 	fighters: [Fighter, Fighter];
 	shots: Shot[];
-	dragons: Dragon[];
+	summons: Summon[];
 	particles: Particle[];
 	texts: FloatingText[];
 	/** What the audience is currently excited about. */
@@ -196,9 +173,8 @@ export interface World {
 	/** Set at the first elimination, so a late fall cannot flip the result. */
 	winner: Fighter | null;
 	endTimer: number;
-	/** Practice room: nobody loses lives. */
-	practice: boolean;
-	rivalMode: RivalMode;
+	/** The rival is a dummy: it stands still, and nobody loses lives. */
+	training: boolean;
 	/** Swappable so the simulation can be replayed with a seed. */
 	random: () => number;
 }

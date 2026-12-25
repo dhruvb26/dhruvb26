@@ -1,10 +1,10 @@
 /**
  * All the physics this game needs: one round platform and circles that push each other.
  */
-import { ARENA } from "../rules";
+import { PLATFORM } from "../rules";
 import type { Fighter, Vec } from "../types";
 
-export const onPlatform = (x: number, y: number) => Math.hypot(x, y) <= ARENA.radius;
+export const onPlatform = (x: number, y: number) => Math.hypot(x, y) <= PLATFORM.radius;
 
 export const circlesOverlap = (a: Vec, aRadius: number, b: Vec, bRadius: number) =>
 	Math.hypot(a.x - b.x, a.y - b.y) < aRadius + bRadius;
@@ -14,7 +14,7 @@ export function pushOutOf(fighter: Fighter, obstacle: Vec, obstacleRadius: numbe
 	const dx = fighter.x - obstacle.x;
 	const dy = fighter.y - obstacle.y;
 	const gap = Math.hypot(dx, dy);
-	const minimum = obstacleRadius + fighter.char.radius;
+	const minimum = obstacleRadius + fighter.hero.body.radius;
 	if (gap >= minimum || gap < 0.0001) return;
 	fighter.x = obstacle.x + (dx / gap) * minimum;
 	fighter.y = obstacle.y + (dy / gap) * minimum;

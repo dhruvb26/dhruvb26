@@ -11,7 +11,7 @@ import { hash, noise, smooth } from "./picture";
 export const UP = 24;
 const TAU = Math.PI * 2;
 
-export type Part = "pit" | "parapet" | "seat" | "gallery" | "walk" | "crown" | "field";
+type Part = "pit" | "parapet" | "seat" | "gallery" | "walk" | "crown" | "field";
 
 export interface Spot {
 	part: Part;
@@ -26,7 +26,7 @@ export interface Spot {
 
 const PIT_RADIUS = 8.35;
 const PARAPET = 0.34;
-export const SEAT_DEPTH = 0.5;
+const SEAT_DEPTH = 0.5;
 const SEAT_RISE = 0.32;
 const LOWER_ROWS = 4;
 const UPPER_ROWS = 2;
@@ -34,11 +34,11 @@ const LOWER_START = PIT_RADIUS + PARAPET;
 const GALLERY = LOWER_START + LOWER_ROWS * SEAT_DEPTH;
 export const GALLERY_HEIGHT = 1.05;
 const UPPER_START = GALLERY + 0.3;
-export const CROWN = UPPER_START + UPPER_ROWS * SEAT_DEPTH + 0.1;
+const CROWN = UPPER_START + UPPER_ROWS * SEAT_DEPTH + 0.1;
 const CROWN_DEPTH = 0.55;
 /** One arch per bay. */
 export const BAY = TAU / 46;
-export const STOREY = 1.45;
+const STOREY = 1.45;
 
 /** 0 behind the platform, 1 right in front of it. */
 export const nearness = (angle: number) => smooth(0.12, -0.8, Math.cos(angle));

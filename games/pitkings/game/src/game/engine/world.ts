@@ -1,13 +1,17 @@
-import { ARENA, RULES, VYRE } from "../rules";
-import type { Fighter, Input, RivalMode, World } from "../types";
+import type { Arena } from "../arenas/define";
+import type { Hero } from "../heroes/define";
+import { PLATFORM, RULES } from "../rules";
+import type { Fighter, Input, World } from "../types";
+import { percent } from "../vocab";
 
 export const idleInput = (): Input => ({ moveX: 0, moveY: 0, a: false, b: false, special: false });
 
-export interface WorldSetup {
-	/** The left fighter is a bot too in the demo behind the menus. */
-	demo?: boolean;
-	practice?: boolean;
-	rivalMode?: RivalMode;
+interface WorldSetup {
+	/** Both fighters play the same hero. */
+	hero: Hero;
+	arena: Arena;
+	/** The rival stands still and nobody loses lives. */
+	training?: boolean;
 	/** Carry the clock over so ambient animation does not jump between matches. */
 	time?: number;
 	random?: () => number;
@@ -15,12 +19,12 @@ export interface WorldSetup {
 	fullMeters?: boolean;
 }
 
-function createFighter(slot: 0 | 1, isBot: boolean, special: number): Fighter {
-	const spawn = ARENA.spawns[slot];
+function createFighter(hero: Hero, slot: 0 | 1, special: number): Fighter {
+	const spawn = PLATFORM.startMarks[slot];
 	return {
 		slot,
-		char: VYRE,
-		isBot,
+		hero,
+		isBot: slot === 1,
 		spawn,
 		x: spawn.x,
 		y: spawn.y,
@@ -33,12 +37,12 @@ function createFighter(slot: 0 | 1, isBot: boolean, special: number): Fighter {
 		knockY: 0,
 		faceX: slot === 0 ? 1 : -1,
 		faceY: 0,
-		dmg: 0,
+		dmg: percent(0),
 		stocks: RULES.stocks,
 		eliminated: false,
 		dead: 0,
 		stun: 0,
-		invuln: RULES.spawnInvulnerable,
+		invuln: RULES.safeAtStart,
 		cdA: 0,
 		cdB: 0,
 		special,
@@ -63,10 +67,11 @@ function createFighter(slot: 0 | 1, isBot: boolean, special: number): Fighter {
 export function createWorld(setup: WorldSetup): World {
 	const special = setup.fullMeters ? 1 : 0;
 	return {
+		arena: setup.arena,
 		time: setup.time ?? 0,
-		fighters: [createFighter(0, setup.demo ?? false, special), createFighter(1, true, special)],
+		fighters: [createFighter(setup.hero, 0, special), createFighter(setup.hero, 1, special)],
 		shots: [],
-		dragons: [],
+		summons: [],
 		particles: [],
 		texts: [],
 		cheers: [],
@@ -76,8 +81,7 @@ export function createWorld(setup: WorldSetup): World {
 		clock: 0,
 		winner: null,
 		endTimer: 0,
-		practice: setup.practice ?? false,
-		rivalMode: setup.rivalMode ?? "spar",
+		training: setup.training ?? false,
 		random: setup.random ?? Math.random,
 	};
 }
@@ -89,11 +93,4 @@ export const rival = (world: World, fighter: Fighter): Fighter =>
 export function placeFighter(fighter: Fighter, x: number, y: number, z: number): void {
 	Object.assign(fighter, { x, y, z, vx: 0, vy: 0, vz: 0, knockX: 0, knockY: 0 });
 	fighter.previous = { x, y, z };
-}
-
-/** Practice room: back to the start mark with no damage. */
-export function resetFighter(fighter: Fighter): void {
-	placeFighter(fighter, fighter.spawn.x, fighter.spawn.y, 0);
-	Object.assign(fighter, { dmg: 0, falling: false, dropping: false, dead: 0, stun: 0, dash: null });
-	fighter.summoning = 0;
 }
