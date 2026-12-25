@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roofkings — rooftop ring-out prototype</title>
+<meta name="claude:search" content="Roofkings is a playable prototype of an isometric rooftop arena brawler. You pick a fighter, a heavy drummer or a fast kite runner, and knock a bot rival off the edge of a sunset rooftop using a move stick and two action buttons. Flat illustrated look in coral, navy, teal and marigold. Also known as a ring-out brawler, platform fighter or arena fighting game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d1a39; --cream:#f6e7c8; --coral:#e8505b; --gold:#ffb400; --teal:#19a7a0; --pink:#ff8fab; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--ink); overflow:hidden; font-family:"Space Grotesk",system-ui,sans-serif; color:var(--cream); -webkit-user-select:none; user-select:none; touch-action:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  .overlay { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:rgba(29,26,57,.82); padding:20px; text-align:center; overflow:auto; }
+  .hidden { display:none !important; }
+  h1 { font-family:"Bungee","Space Grotesk",sans-serif; font-size:clamp(34px,7vw,72px); margin:0; letter-spacing:.02em; color:var(--gold); text-shadow:4px 4px 0 var(--coral); line-height:1; }
+  .tag { margin:0; max-width:52ch; opacity:.9; font-size:clamp(13px,1.8vw,16px); }
+  .cards { display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
+  .card { width:min(300px,86vw); background:var(--cream); color:var(--ink); border:4px solid var(--ink); border-radius:14px; box-shadow:6px 6px 0 var(--coral); padding:14px 16px 16px; text-align:left; cursor:pointer; font:inherit; transition:transform .08s; }
+  .card:hover,.card:focus-visible { transform:translate(-2px,-2px); outline:none; box-shadow:8px 8px 0 var(--gold); }
+  .card h2 { font-family:"Bungee",sans-serif; margin:0 0 2px; font-size:24px; }
+  .card .role { font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--coral); }
+  .card ul { margin:8px 0 0; padding:0; list-style:none; font-size:13px; line-height:1.45; }
+  .card li b { display:inline-block; min-width:62px; }
+  .keys { font-size:13px; opacity:.85; }
+  kbd { background:var(--cream); color:var(--ink); border-radius:5px; padding:1px 6px; font:700 12px "Space Grotesk",sans-serif; }
+  .btn { font-family:"Bungee",sans-serif; font-size:18px; background:var(--gold); color:var(--ink); border:4px solid var(--ink); border-radius:12px; padding:10px 22px; box-shadow:5px 5px 0 var(--coral); cursor:pointer; }
+  #touch { position:fixed; inset:0; pointer-events:none; }
+  #stick { position:absolute; left:22px; bottom:22px; width:130px; height:130px; border-radius:50%; background:rgba(246,231,200,.18); border:3px solid rgba(246,231,200,.6); pointer-events:auto; }
+  #nub { position:absolute; left:40px; top:40px; width:50px; height:50px; border-radius:50%; background:var(--cream); }
+  .tb { position:absolute; width:76px; height:76px; border-radius:50%; border:4px solid var(--ink); font:400 26px "Bungee",sans-serif; color:var(--ink); pointer-events:auto; }
+  #ta { right:104px; bottom:26px; background:var(--gold); }
+  #tb { right:20px; bottom:90px; background:var(--pink); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="select" class="overlay">
+  <h1>ROOFKINGS</h1>
+  <p class="tag">Last one on the roof wins. Three lives each. The more hits you've taken, the further you fly. Pick a fighter — the bot takes the other.</p>
+  <div class="cards">
+    <button class="card" data-char="dhak">
+      <div class="role">Heavy · Channel</div><h2>DHAK</h2>
+      <ul><li><b>A tap</b> Thap — short shockwave cone</li><li><b>A hold</b> Boom — root yourself, charge a blast</li><li><b>B</b> Stack — drop a speaker wall</li><li><b>Combo</b> Hit your own stack to launch it</li></ul>
+    </button>
+    <button class="card" data-char="manja">
+      <div class="role">Light · Mobile</div><h2>MANJA</h2>
+      <ul><li><b>A tap</b> Dart — fast paper kite</li><li><b>A hold</b> Hook — string that yanks rivals in</li><li><b>B</b> Gust — dash through and shove</li><li><b>Combo</b> Gust in mid-air to recover</li></ul>
+    </button>
+  </div>
+  <div class="keys">Move <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows · A <kbd>J</kbd> or <kbd>Z</kbd> · B <kbd>K</kbd> or <kbd>X</kbd> · or use the on-screen controls</div>
+</div>
+
+<div id="end" class="overlay hidden">
+  <h1 id="endTitle">RING OUT</h1>
+  <p class="tag" id="endText"></p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+    <button class="btn" id="again">Rematch</button>
+    <button class="btn" id="swap" style="background:var(--pink)">Change fighter</button>
+  </div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stick"><div id="nub"></div></div>
+  <button class="tb" id="ta">A</button>
+  <button class="tb" id="tb">B</button>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   ROOFKINGS — prototype
+   Layout of this file:
+     1. TUNING + CHARACTERS  (the readable game rules — edit these freely)
+     2. Engine: world, physics, hits
+     3. Bot
+     4. Rendering
+     5. Input + boot
+   Units: metres and seconds everywhere in the rules.
+   ===================================================================== */
+
+// ---------- 1. TUNING ----------
+const ARENA = { halfW: 8, halfH: 6, chamfer: 2.5 };          // chamfered rectangle rooftop
+const TANK  = { x: -4.6, y: -2.8, r: 1.15 };                 // water tank: solid cover
+const RULES = { stocks: 3, gravity: 30, koDepth: -14, knockbackDecay: 3.2, respawnInvuln: 2 };
+
+const CHARACTERS = {
+  dhak: {
+    id: 'dhak', name: 'DHAK', weight: 1.35, speed: 4.6, radius: 0.62,
+    holdAt: 0.22,          // A held longer than this becomes Boom
+    chargeTime: 1.1,       // seconds to full Boom
+    channel: true,         // rooted (15% speed) and armoured while charging
+    canAirB: false,
+    // Thap: quick cone in front
+    tap(f) {
+      const [ax, ay] = aimDir(f);
+      shock(f, { range: 2.4, arcDeg: 110, ax, ay, damage: 8, base: 7, scale: 9 });
+      f.cdA = 0.45;
+    },
+    // Boom: radial blast, everything scales with charge 0..1
+    hold(f, c) {
+      shock(f, { range: 2.5 + 2.5 * c, arcDeg: 360, ax: f.fx, ay: f.fy, damage: 8 + 14 * c, base: 8 + 8 * c, scale: 10 + 8 * c });
+      shake(6 + 10 * c); f.cdA = 0.9;
+    },
+    // Stack: speaker wall 1.5 m ahead. Max two. Blocks bodies and projectiles.
+    b(f) {
+      const mine = stacks.filter(s => s.owner === f);
+      if (mine.length >= 2) removeStack(mine[0]);
+      stacks.push({ x: f.x + f.fx * 1.5, y: f.y + f.fy * 1.5, r: 0.65, life: 7, owner: f, hp: 3, pop: 0.2 });
+      f.cdB = 2;
+    },
+  },
+  manja: {
+    id: 'manja', name: 'MANJA', weight: 0.85, speed: 6.6, radius: 0.48,
+    holdAt: 0.3, chargeTime: 0.01, channel: false,
+    canAirB: true,         // Gust works while falling: her recovery
+    // Dart: fast, light poke
+    tap(f) {
+      const [ax, ay] = aimDir(f);
+      shots.push({ type: 'dart', owner: f, x: f.x + ax * 0.7, y: f.y + ay * 0.7, vx: ax * 16, vy: ay * 16, r: 0.3, life: 0.8, damage: 5, base: 5, scale: 6 });
+      f.cdA = 0.3;
+    },
+    // Hook: slower line; on hit it yanks the rival toward Manja
+    hold(f) {
+      const [ax, ay] = aimDir(f);
+      shots.push({ type: 'hook', owner: f, x: f.x + ax * 0.7, y: f.y + ay * 0.7, vx: ax * 20, vy: ay * 20, r: 0.35, life: 0.38, damage: 4, base: 13, scale: 5 });
+      f.cdA = 1.2;
+    },
+    // Gust: 4.5 m dash, untouchable, shoves anyone in the way
+    b(f) {
+      let dx = f.input.mx, dy = f.input.my; const m = Math.hypot(dx, dy);
+      if (m < 0.2) { dx = f.fx; dy = f.fy; } else { dx /= m; dy /= m; }
+      f.dash = { t: 0.18, vx: dx * 25, vy: dy * 25, hit: false };
+      f.fx = dx; f.fy = dy; f.cdB = 1.4;
+      if (f.falling) { f.vz = 9; f.airUsed = true; }
+    },
+  },
+};
+
+// ---------- 2. ENGINE ----------
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, S = 30, CX = 0, CY = 0, DPR = 1;
+let fighters = [], stacks = [], shots = [], rings = [], parts = [], texts = [];
+let running = false, freeze = 0, shakeAmt = 0, time = 0, playerChar = 'dhak', endTimer = 0;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+function onPlatform(x, y) {
+  const ax = Math.abs(x), ay = Math.abs(y);
+  return ax <= ARENA.halfW && ay <= ARENA.halfH && ax + ay <= ARENA.halfW + ARENA.halfH - ARENA.chamfer;
+}
+const other = f => fighters[0] === f ? fighters[1] : fighters[0];
+function shake(a) { shakeAmt = Math.max(shakeAmt, a); }
+
+function makeFighter(charId, isBot, x, y, tint) {
+  return { char: CHARACTERS[charId], isBot, x, y, z: 0, vx: 0, vy: 0, vz: 0, kx: 0, ky: 0, fx: isBot ? -1 : 1, fy: 0,
+    dmg: 0, stocks: RULES.stocks, stun: 0, invuln: 1, cdA: 0, cdB: 0, charging: false, charge: 0, prevA: false, prevB: false,
+    falling: false, dead: 0, dash: null, airUsed: false, walk: 0, pop: 0, tint, spawn: [x, y],
+    input: { mx: 0, my: 0, a: false, b: false }, ai: { t: 1, holdA: 0, strafe: 1, st: 0 } };
+}
+
+function startMatch() {
+  const botChar = playerChar === 'dhak' ? 'manja' : 'dhak';
+  fighters = [makeFighter(playerChar, false, -3.5, 1.5, 0), makeFighter(botChar, true, 3.5, -1.5, 1)];
+  stacks = []; shots = []; rings = []; parts = []; texts = [];
+  running = true; endTimer = 0;
+  document.getElementById('select').classList.add('hidden');
+  document.getElementById('end').classList.add('hidden');
+}
+
+// Soft aim assist: if the rival is roughly where you're facing, aim straight at them.
+function aimDir(f) {
+  const t = other(f); if (!t || t.dead) return [f.fx, f.fy];
+  const dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy) || 1;
+  const dot = (dx * f.fx + dy * f.fy) / d;
+  return dot > 0.72 || f.isBot ? [dx / d, dy / d] : [f.fx, f.fy];
+}
+
+function applyHit(t, dx, dy, o) {
+  if (t.invuln > 0 || t.dead || (t.dash && t.dash.t > 0)) return false;
+  const armour = t.charging && t.char.channel ? 0.5 : 1;
+  const kb = (o.base + o.scale * t.dmg / 100) / t.char.weight * armour;
+  t.kx = dx * kb; t.ky = dy * kb;
+  t.stun = armour < 1 ? 0 : 0.14 + kb * 0.022;
+  if (armour === 1) t.charging = false;
+  t.dmg += o.damage; t.pop = 0.18;
+  freeze = Math.min(0.11, 0.03 + kb * 0.004); shake(3 + kb * 0.5);
+  burst(t.x, t.y, 1, 8 + (kb | 0), kb > 12 ? '#ffffff' : '#ffb400');
+  texts.push({ x: t.x, y: t.y, z: 2.2, t: 0.7, s: Math.round(t.dmg) + '%' });
+  return true;
+}
+
+function shock(f, o) {
+  rings.push({ x: f.x, y: f.y, r0: 0.4, r1: o.range, t: 0, life: 0.25, arc: o.arcDeg, ax: o.ax, ay: o.ay, col: o.arcDeg >= 360 ? '#ffb400' : '#fff3c4' });
+  const inArc = (dx, dy, d) => o.arcDeg >= 360 || (dx * o.ax + dy * o.ay) / (d || 1) > Math.cos(o.arcDeg * Math.PI / 360);
+  const t = other(f), dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy);
+  if (d < o.range + t.char.radius && inArc(dx, dy, d) && !t.falling) applyHit(t, dx / (d || 1), dy / (d || 1), o);
+  // Combo: a shockwave launches any speaker stack it touches.
+  for (const s of [...stacks]) {
+    const sx = s.x - f.x, sy = s.y - f.y, sd = Math.hypot(sx, sy) || 1;
+    if (sd < o.range + s.r && inArc(sx, sy, sd)) {
+      removeStack(s, true);
+      shots.push({ type: 'stack', owner: f, x: s.x, y: s.y, vx: sx / sd * 15, vy: sy / sd * 15, r: 0.7, life: 1.4, damage: 14, base: 11, scale: 12 });
+    }
+  }
+}
+function removeStack(s, quiet) { const i = stacks.indexOf(s); if (i >= 0) stacks.splice(i, 1); if (!quiet) burst(s.x, s.y, 0.6, 8, '#1d1a39'); }
+function burst(x, y, z, n, col) {
+  for (let i = 0; i < n; i++) { const a = rand(6.283), sp = rand(2, 8); parts.push({ x, y, z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(2, 7), t: rand(0.25, 0.55), col, r: rand(0.06, 0.16) }); }
+}
+
+function pushOut(f, ox, oy, r) {
+  const dx = f.x - ox, dy = f.y - oy, d = Math.hypot(dx, dy), min = r + f.char.radius;
+  if (d < min && d > 0.0001) { f.x = ox + dx / d * min; f.y = oy + dy / d * min; }
+}
+
+function updateFighter(f, dt) {
+  const C = f.char, inp = f.input;
+  if (f.dead > 0) {                       // waiting to respawn
+    f.dead -= dt;
+    if (f.dead <= 0 && f.stocks > 0) Object.assign(f, { x: f.spawn[0] * 0.5, y: f.spawn[1] * 0.5, z: 7, vz: 0, vx: 0, vy: 0, kx: 0, ky: 0, dmg: 0, falling: false, invuln: RULES.respawnInvuln, stun: 0, airUsed: false, dropping: true });
+    return;
+  }
+  f.cdA = Math.max(0, f.cdA - dt); f.cdB = Math.max(0, f.cdB - dt);
+  f.stun = Math.max(0, f.stun - dt); f.invuln = Math.max(0, f.invuln - dt); f.pop = Math.max(0, f.pop - dt);
+
+  // --- actions: A is tap-or-hold, B is instant ---
+  const canAct = f.stun <= 0 && !f.dropping;
+  if (canAct && inp.a && !f.prevA && f.cdA <= 0 && !f.falling) { f.charging = true; f.charge = 0; }
+  if (f.charging) {
+    f.charge += dt;
+    if (!inp.a || f.falling) {
+      f.charging = false;
+      if (!f.falling) { if (f.charge < C.holdAt) C.tap(f); else C.hold(f, clamp((f.charge - C.holdAt) / C.chargeTime, 0, 1)); }
+    }
+  }
+  if (canAct && inp.b && !f.prevB && f.cdB <= 0 && (!f.falling || (C.canAirB && !f.airUsed && f.z > -5))) C.b(f);
+  f.prevA = inp.a; f.prevB = inp.b;
+
+  // --- movement ---
+  const m = Math.hypot(inp.mx, inp.my);
+  let control = f.stun > 0 ? 0 : 1;
+  if (f.charging && C.channel && f.charge > C.holdAt) control *= 0.15;
+  if (f.falling) control *= 0.35;
+  const tx = m > 0.1 ? inp.mx / Math.max(1, m) * C.speed * control : 0, ty = m > 0.1 ? inp.my / Math.max(1, m) * C.speed * control : 0;
+  const k = Math.min(1, dt * 12); f.vx += (tx - f.vx) * k; f.vy += (ty - f.vy) * k;
+  if (m > 0.1 && f.stun <= 0) { f.fx = inp.mx / m; f.fy = inp.my / m; f.walk += dt * C.speed * 1.6; }
+  if (f.dash) {
+    f.x += f.dash.vx * dt; f.y += f.dash.vy * dt; f.dash.t -= dt;
+    parts.push({ x: f.x, y: f.y, z: 0.8, vx: 0, vy: 0, vz: 0, t: 0.25, col: '#ffffff', r: 0.22 });
+    const t = other(f), d = Math.hypot(t.x - f.x, t.y - f.y);
+    if (!f.dash.hit && d < 1.2 && !t.falling) { const n = Math.hypot(f.dash.vx, f.dash.vy); f.dash.hit = applyHit(t, f.dash.vx / n, f.dash.vy / n, { damage: 6, base: 8, scale: 8 }); }
+    if (f.dash.t <= 0) f.dash = null;
+  } else { f.x += (f.vx + f.kx) * dt; f.y += (f.vy + f.ky) * dt; }
+  const dec = Math.exp(-dt * RULES.knockbackDecay); f.kx *= dec; f.ky *= dec;
+
+  // --- ground, edges, falling ---
+  const on = onPlatform(f.x, f.y);
+  if (f.dropping) { f.vz -= RULES.gravity * dt; f.z += f.vz * dt; if (f.z <= 0) { f.z = 0; f.vz = 0; f.dropping = false; burst(f.x, f.y, 0, 6, '#f6e7c8'); } }
+  else if (!f.falling) { if (!on && !f.dash) { f.falling = true; f.vz = 0; f.charging = false; } }
+  else {
+    f.vz -= RULES.gravity * dt; f.z += f.vz * dt;
+    if (on && f.z > -1.3 && f.vz <= 0.5) { f.falling = false; f.z = 0; f.vz = 0; f.airUsed = false; }   // made it back
+    else if (on && f.z <= -1.3) pushToOutside(f);
+    if (f.z < RULES.koDepth) knockOut(f);
+  }
+  if (!f.falling && !f.dropping) {
+    pushOut(f, TANK.x, TANK.y, TANK.r);
+    for (const s of stacks) pushOut(f, s.x, s.y, s.r);
+    const t = other(f); if (!t.dead && !t.falling && !f.dash) pushOut(f, t.x, t.y, t.char.radius * 0.8);
+  }
+}
+// A faller below the roofline can't clip back inside the building.
+function pushToOutside(f) { const d = Math.hypot(f.x, f.y) || 1; f.x += f.x / d * 0.3; f.y += f.y / d * 0.3; }
+
+function knockOut(f) {
+  f.stocks--; f.dead = 1.1; f.falling = false; f.charging = false; f.dash = null;
+  shake(14); texts.push({ x: clamp(f.x, -7, 7), y: clamp(f.y, -5, 5), z: 1, t: 1.2, s: 'RING OUT!', big: true });
+  if (f.stocks <= 0) endTimer = 1.4;
+}
+
+function updateShots(dt) {
+  for (const p of [...shots]) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    let gone = p.life <= 0 || Math.abs(p.x) > 14 || Math.abs(p.y) > 12;
+    if (!gone && p.type !== 'stack') {
+      if (Math.hypot(p.x - TANK.x, p.y - TANK.y) < TANK.r + p.r) gone = true;
+      for (const s of stacks) if (Math.hypot(p.x - s.x, p.y - s.y) < s.r + p.r) { gone = true; s.pop = 0.15; if (--s.hp <= 0) removeStack(s); break; }
+    }
+    const t = other(p.owner);
+    if (!gone && !t.dead && !t.falling && Math.hypot(p.x - t.x, p.y - t.y) < p.r + t.char.radius) {
+      let dx = p.vx, dy = p.vy;
+      if (p.type === 'hook') { dx = p.owner.x - t.x; dy = p.owner.y - t.y; }        // yank toward the thrower
+      const n = Math.hypot(dx, dy) || 1;
+      if (applyHit(t, dx / n, dy / n, p)) gone = true;
+    }
+    if (gone) { if (p.type !== 'hook') burst(p.x, p.y, 0.8, 4, p.type === 'stack' ? '#1d1a39' : '#ff8fab'); shots.splice(shots.indexOf(p), 1); }
+  }
+}
+
+function step(dt) {
+  time += dt;
+  shakeAmt = Math.max(0, shakeAmt - dt * 40);
+  for (const r of [...rings]) { r.t += dt; if (r.t > r.life) rings.splice(rings.indexOf(r), 1); }
+  for (const p of [...parts]) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 18 * dt; if (p.t <= 0) parts.splice(parts.indexOf(p), 1); }
+  for (const t of [...texts]) { t.t -= dt; t.z += dt * 1.5; if (t.t <= 0) texts.splice(texts.indexOf(t), 1); }
+  if (!running) return;
+  if (freeze > 0) { freeze -= dt; return; }
+  for (const f of fighters) { if (f.isBot) botThink(f, dt); else readPlayer(f); updateFighter(f, dt); }
+  for (const s of [...stacks]) { s.life -= dt; s.pop = Math.max(0, s.pop - dt); if (s.life <= 0) removeStack(s); }
+  updateShots(dt);
+  if (endTimer > 0) { endTimer -= dt; if (endTimer <= 0) finish(); }
+}
+
+function finish() {
+  running = false;
+  const won = fighters[0].stocks > 0;
+  document.getElementById('endTitle').textContent = won ? 'ROOF KING!' : 'RING OUT';
+  document.getElementById('endText').textContent = won ? `${fighters[0].char.name} holds the roof with ${fighters[0].stocks} ${fighters[0].stocks === 1 ? 'life' : 'lives'} left.` : `${fighters[1].char.name} sent you over the edge. Run it back?`;
+  document.getElementById('end').classList.remove('hidden');
+}
+
+// ---------- 3. BOT ----------
+function botThink(f, dt) {
+  const t = other(f), inp = f.input, ai = f.ai, heavy = f.char.id === 'dhak';
+  const dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy) || 1;
+  let mx = 0, my = 0;
+  const want = heavy ? 1.7 : 4.8;
+  ai.st -= dt; if (ai.st <= 0) { ai.st = rand(0.8, 2); ai.strafe = Math.random() < 0.5 ? 1 : -1; }
+  if (t.dead || t.falling) { mx = -f.x; my = -f.y; }
+  else if (d > want + 0.6) { mx = dx / d; my = dy / d; }
+  else if (d < want - 1.4) { mx = -dx / d; my = -dy / d; }
+  else { mx = -dy / d * ai.strafe; my = dx / d * ai.strafe; }
+  const mm = Math.hypot(mx, my) || 1; mx /= mm; my /= mm;
+  if (f.falling || !onPlatform(f.x + mx * 1.8, f.y + my * 1.8)) { const c = Math.hypot(f.x, f.y) || 1; mx = -f.x / c; my = -f.y / c; }
+  inp.mx = mx; inp.my = my; inp.b = false;
+  if (f.falling) { inp.b = f.char.canAirB && f.z < -0.6; inp.a = false; return; }
+  if (ai.holdA > 0) { ai.holdA -= dt; inp.a = true; if (heavy) { inp.mx = 0; inp.my = 0; } return; }
+  inp.a = false; ai.t -= dt;
+  if (ai.t > 0 || t.dead || t.falling || t.invuln > 0 || f.stun > 0) return;
+  ai.t = rand(0.35, 0.9); f.fx = dx / d; f.fy = dy / d;
+  const r = Math.random();
+  if (heavy) {
+    if (d < 2.6) ai.holdA = 0.06;
+    else if (d < 4.8 && r < 0.5) ai.holdA = rand(0.5, 1.1);
+    else if (r < 0.3 && f.cdB <= 0) inp.b = true;
+  } else {
+    if (d < 2.4 && r < 0.6 && f.cdB <= 0 && onPlatform(f.x + dx / d * 4.6, f.y + dy / d * 4.6)) { inp.mx = dx / d; inp.my = dy / d; inp.b = true; }
+    else if (r < 0.3 && d < 7) ai.holdA = 0.36;
+    else ai.holdA = 0.05;
+  }
+}
+
+// ---------- 4. RENDERING ----------
+const INK = '#1d1a39', CREAM = '#f6e7c8', CORAL = '#e8505b', GOLD = '#ffb400', TEAL = '#19a7a0', PINK = '#ff8fab';
+const iso = (x, y, z = 0) => [CX + (x - y) * S, CY + (x + y) * S * 0.5 - z * S];
+const skyline = Array.from({ length: 26 }, (_, i) => ({ x: i / 25, w: rand(0.03, 0.07), h: rand(0.08, 0.3), lit: Array.from({ length: 14 }, () => Math.random() < 0.3), far: i % 2 }));
+const kites = Array.from({ length: 7 }, () => ({ x: rand(), y: rand(0.05, 0.3), s: rand(0.6, 1.2), ph: rand(6), col: [GOLD, PINK, TEAL, CREAM][(rand(4)) | 0] }));
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  S = Math.min(W / 28, H / 19.5); CX = W / 2; CY = H * 0.47;
+}
+function poly(pts, fill, stroke, lw = 3) {
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); }
+}
+function groundEllipse(x, y, r, fill, stroke, lw, z = 0) {
+  const [sx, sy] = iso(x, y, z); ctx.beginPath(); ctx.ellipse(sx, sy, r * S * 1.414, r * S * 0.707, 0, 0, 6.283);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function roofPts() { const { halfW: w, halfH: h, chamfer: c } = ARENA; return [[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]]; }
+
+function drawBackdrop() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a2356'); g.addColorStop(0.42, '#b33f62'); g.addColorStop(0.7, '#f2705b'); g.addColorStop(1, '#ffc15e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(W * 0.74, H * 0.5, Math.min(W, H) * 0.13, 0, 6.283); ctx.fill();
+  for (const far of [1, 0]) for (const b of skyline) if (b.far === far) {
+    const bw = b.w * W * 1.3, bh = b.h * H * (far ? 1.25 : 0.9), bx = b.x * W * 1.1 - W * 0.05, by = H * (far ? 0.66 : 0.8) - bh;
+    ctx.fillStyle = far ? '#7a2f5d' : '#4a2a5e'; ctx.fillRect(bx, by, bw, H);
+    ctx.fillStyle = far ? '#ffb86b' : '#ffd86b';
+    b.lit.forEach((on, i) => { if (on) ctx.fillRect(bx + 6 + (i % 3) * (bw - 12) / 3, by + 10 + ((i / 3) | 0) * 16, (bw - 12) / 3 - 5, 7); });
+  }
+  for (const k of kites) {
+    const x = ((k.x + time * 0.004 * k.s) % 1.1 - 0.05) * W, y = k.y * H + Math.sin(time * 0.8 + k.ph) * 8, s = 9 * k.s;
+    ctx.strokeStyle = 'rgba(246,231,200,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y + s); ctx.quadraticCurveTo(x - 20, y + 60, x - 50, y + 130); ctx.stroke();
+    poly([[x, y - s], [x + s * 0.8, y], [x, y + s], [x - s * 0.8, y]], k.col, INK, 1.5);
+  }
+}
+
+function drawBuilding() {
+  const { halfW: w, halfH: h, chamfer: c } = ARENA, D = 40;
+  const face = (a, b, col, win) => {
+    const p = [iso(a[0], a[1]), iso(b[0], b[1]), iso(b[0], b[1], -D), iso(a[0], a[1], -D)]; poly(p, col, INK, 3);
+    if (!win) return;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(len / 1.6);
+    for (let fl = 0; fl < 16; fl++) for (let i = 0; i < n; i++) {
+      const t0 = (i + 0.25) / n, t1 = (i + 0.75) / n, z0 = -1.2 - fl * 2.3, z1 = z0 - 1.2;
+      const L = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const q = [iso(...L(t0), z0), iso(...L(t1), z0), iso(...L(t1), z1), iso(...L(t0), z1)];
+      poly(q, (i * 7 + fl * 13) % 5 === 0 ? '#ffd86b' : INK, null);
+    }
+  };
+  face([-w + c, h], [w - c, h], '#c8434a', true);
+  face([w - c, h], [w, h - c], '#a83648', false);
+  face([w, h - c], [w, -h + c], '#8a2c46', true);
+  // roof slab
+  const top = roofPts().map(p => iso(p[0], p[1]));
+  poly(top, '#f3e2bf', null);
+  ctx.save(); ctx.beginPath(); top.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.clip();
+  for (let x = -w; x < w; x++) for (let y = -h; y < h; y++) if ((x + y) & 1) poly([iso(x, y), iso(x + 1, y), iso(x + 1, y + 1), iso(x, y + 1)], '#ecd3a6', null);
+  ctx.restore();
+  // court paint: the "sport" markings
+  ctx.setLineDash([S * 0.5, S * 0.35]);
+  const inset = 0.6, wi = w - inset, hi = h - inset, ci = c - inset * 0.4;
+  poly([[-wi + ci, -hi], [wi - ci, -hi], [wi, -hi + ci], [wi, hi - ci], [wi - ci, hi], [-wi + ci, hi], [-wi, hi - ci], [-wi, -hi + ci]].map(p => iso(p[0], p[1])), null, CORAL, 3);
+  ctx.setLineDash([]);
+  groundEllipse(0, 0, 1.8, null, CORAL, 3); groundEllipse(0, 0, 0.25, CORAL);
+  let a = iso(0, -hi), b = iso(0, hi); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.strokeStyle = 'rgba(232,80,91,.55)'; ctx.lineWidth = 3; ctx.stroke();
+  poly(top, null, INK, 4);
+  // clothesline along the back edge
+  const p0 = iso(-w + c, -h, 1.9), p1 = iso(w - c, -h, 1.9), q0 = iso(-w + c, -h), q1 = iso(w - c, -h);
+  ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(p0[0], p0[1]); ctx.moveTo(q1[0], q1[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+  [PINK, TEAL, GOLD, CREAM, CORAL, TEAL, PINK].forEach((col, i) => {
+    const t = (i + 0.7) / 8, x = p0[0] + (p1[0] - p0[0]) * t, y = p0[1] + (p1[1] - p0[1]) * t, sw = Math.sin(time * 2 + i) * 3, cw = S * 0.55, ch = S * (0.7 + (i % 3) * 0.2);
+    poly([[x, y], [x + cw, y + cw * 0.5], [x + cw + sw, y + cw * 0.5 + ch], [x + sw, y + ch]], col, INK, 2);
+  });
+}
+
+function isoBox(x, y, hw, z0, z1, top, left, right) {
+  const A = iso(x - hw, y + hw, z1), B = iso(x + hw, y + hw, z1), Cc = iso(x + hw, y - hw, z1), Dd = iso(x - hw, y - hw, z1), A0 = iso(x - hw, y + hw, z0), B0 = iso(x + hw, y + hw, z0), C0 = iso(x + hw, y - hw, z0);
+  poly([A, B, B0, A0], left, INK, 2.5); poly([B, Cc, C0, B0], right, INK, 2.5); poly([A, B, Cc, Dd], top, INK, 2.5);
+  return { A, B, Cc, A0, B0, C0 };
+}
+function drawSpeaker(x, y, z, pop) {
+  const k = 1 + pop * 1.2;
+  for (const zz of [0, 0.8]) {
+    const b = isoBox(x, y, 0.5 * k, z + zz, z + zz + 0.8, '#3a356b', '#2b2755', INK);
+    const cx1 = (b.A[0] + b.B0[0]) / 2, cy1 = (b.A[1] + b.B0[1]) / 2;
+    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.ellipse(cx1, cy1, S * 0.24, S * 0.27, -0.45, 0, 6.283); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(cx1, cy1, S * 0.09, S * 0.1, -0.45, 0, 6.283); ctx.fill();
+  }
+}
+function drawTank() {
+  groundEllipse(TANK.x + 0.3, TANK.y + 0.3, TANK.r * 0.9, 'rgba(29,26,57,.22)');
+  const [bx, by] = iso(TANK.x, TANK.y, 0.3), [tx, ty] = iso(TANK.x, TANK.y, 2.3), rx = TANK.r * S * 1.2, ry = rx * 0.5;
+  ctx.fillStyle = TEAL; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI); ctx.lineTo(tx - rx, ty); ctx.ellipse(tx, ty, rx, ry, 0, Math.PI, 0, true); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#3cc9c0'; ctx.beginPath(); ctx.ellipse(tx, ty, rx, ry, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(tx, ty, rx * 0.35, ry * 0.35, 0, 0, 6.283); ctx.fill();
+  for (const o of [0.33, 0.66]) { ctx.beginPath(); ctx.ellipse(bx, by + (ty - by) * o, rx, ry, 0, 0.05, Math.PI - 0.05); ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+function rr(x, y, w, h, r, fill) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke(); }
+function drawFighter(f) {
+  if (f.dead > 0) return;
+  const [sx, sy] = iso(f.x, f.y, f.z), u = S / 38, heavy = f.char.id === 'dhak';
+  if (f.z > -0.5) { const sh = clamp(1 - Math.abs(f.z) * 0.1, 0.3, 1); groundEllipse(f.x, f.y, f.char.radius * sh, 'rgba(29,26,57,.3)'); }
+  if (f.charging && f.charge > f.char.holdAt) {
+    const c = clamp((f.charge - f.char.holdAt) / f.char.chargeTime, 0, 1);
+    if (heavy) { groundEllipse(f.x, f.y, 2.5 + 2.5 * c, 'rgba(255,180,0,.14)', GOLD, 2 + c * 3); groundEllipse(f.x, f.y, 0.8 + Math.sin(time * 30) * 0.08, null, CREAM, 2); }
+    else { const [ax, ay] = aimDir(f), a = iso(f.x, f.y, 0.9), b = iso(f.x + ax * 7.6, f.y + ay * 7.6, 0.9); ctx.setLineDash([6, 6]); ctx.strokeStyle = CREAM; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  const flip = (f.fx - f.fy) >= 0 ? 1 : -1, moving = Math.hypot(f.vx, f.vy) > 0.5 && !f.falling;
+  const bob = moving ? Math.abs(Math.sin(f.walk)) * 3 : Math.sin(time * 3) * 1, leg = moving ? Math.sin(f.walk) * 6 : 0;
+  const squash = 1 + f.pop * 1.5 - (f.charging && heavy ? 0.06 : 0);
+  ctx.save(); ctx.translate(sx, sy); ctx.scale(flip * u * squash, u * (2 - squash));
+  if (f.falling) ctx.rotate(time * 9 % 6.283 * 0.15 + 0.4);
+  if (f.invuln > 0 && ((time * 12) | 0) % 2) ctx.globalAlpha = 0.45;
+  if (f.stun > 0) ctx.translate(rand(-2, 2), 0);
+  ctx.lineJoin = 'round';
+  if (heavy) {
+    rr(-15 + leg * 0.5, -20, 12, 20, 4, INK); rr(3 - leg * 0.5, -20, 12, 20, 4, INK);
+    ctx.translate(0, -bob);
+    rr(-23, -64, 46, 48, 14, f.tint ? '#b33f62' : CORAL);                       // kurta
+    ctx.fillStyle = CREAM; ctx.fillRect(-3, -62, 6, 44);                        // placket
+    ctx.save(); ctx.translate(14, -36); ctx.rotate(-0.25);                      // the drum
+    rr(-10, -15, 34, 30, 10, GOLD); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < 5; i++) { ctx.moveTo(-6 + i * 6, -14); ctx.lineTo(-3 + i * 6, 14); ctx.lineTo(i * 6, -14); } ctx.stroke();
+    rr(21, -17, 6, 34, 3, CREAM); ctx.restore();
+    const lift = f.charging ? -18 - Math.sin(time * 40) * 3 : (f.cdA > 0.3 ? 8 : 0);
+    ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-14, -52); ctx.lineTo(8, -50 + lift); ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, -50 + lift); ctx.lineTo(30, -58 + lift * 1.4); ctx.stroke();
+    ctx.fillStyle = '#c98a5b'; ctx.beginPath(); ctx.arc(0, -75, 13, 0, 6.283); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(0, -78, 14.5, Math.PI * 1.02, Math.PI * 1.98); ctx.quadraticCurveTo(0, -86, -14, -79); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.ellipse(6, -69, 7, 2.6, 0.1, 0, 6.283); ctx.fill(); ctx.fillRect(5, -76, 3, 3);
+  } else {
+    rr(-9 + leg * 0.6, -22, 8, 22, 3, INK); rr(2 - leg * 0.6, -22, 8, 22, 3, INK);
+    ctx.translate(0, -bob);
+    ctx.strokeStyle = PINK; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-4, -50);                           // scarf
+    ctx.bezierCurveTo(-20, -52 + Math.sin(time * 6) * 4, -30, -44 + Math.cos(time * 5) * 5, -44, -48 + Math.sin(time * 7) * 6); ctx.stroke();
+    rr(-11, -54, 22, 36, 8, f.tint ? '#3a356b' : TEAL);
+    ctx.fillStyle = GOLD; ctx.fillRect(-11, -34, 22, 5);
+    poly([[18, -52], [28, -40], [18, -26], [8, -40]], GOLD, INK, 2.5);                                                               // kite in hand
+    ctx.fillStyle = PINK; ctx.beginPath(); ctx.moveTo(18, -52); ctx.lineTo(28, -40); ctx.lineTo(18, -40); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(4, -46); ctx.lineTo(16, -40); ctx.stroke();
+    ctx.fillStyle = '#d99a6c'; ctx.beginPath(); ctx.arc(0, -64, 11, 0, 6.283); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-1, -67, 11.5, Math.PI * 0.95, Math.PI * 2.05); ctx.quadraticCurveTo(2, -70, -10, -62); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-13, -70, 7, 4, -0.6 + Math.sin(time * 6) * 0.2, 0, 6.283); ctx.fill(); ctx.fillRect(5, -64, 3, 3);
+  }
+  ctx.restore();
+  // cooldown pips under the human player
+  if (!f.isBot && !f.falling) {
+    const pip = (dx, cd, max, col) => { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(sx + dx, sy + S * 0.75, 7, 0, 6.283); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(sx + dx, sy + S * 0.75); ctx.arc(sx + dx, sy + S * 0.75, 5, -1.57, -1.57 + 6.283 * (1 - clamp(cd / max, 0, 1))); ctx.fill(); };
+    pip(-9, f.cdA, 1.2, GOLD); pip(9, f.cdB, 2, PINK);
+  }
+}
+
+function drawShot(p) {
+  const [sx, sy] = iso(p.x, p.y, 0.9);
+  if (p.type === 'stack') return drawSpeaker(p.x, p.y, 0.3, 0);
+  if (p.type === 'hook') { const [ox, oy] = iso(p.owner.x, p.owner.y, 0.9); ctx.strokeStyle = CREAM; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(sx, sy); ctx.stroke(); ctx.fillStyle = PINK; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(sx, sy, S * 0.2, 0, 6.283); ctx.fill(); ctx.stroke(); return; }
+  const a = Math.atan2((p.vx + p.vy) * 0.5, p.vx - p.vy), s = S * 0.36;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
+  poly([[s, 0], [0, s * 0.7], [-s, 0], [0, -s * 0.7]], GOLD, INK, 2); ctx.strokeStyle = PINK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-s, 0); ctx.lineTo(-s * 2.4, Math.sin(time * 40) * 4); ctx.stroke();
+  ctx.restore();
+}
+
+function drawHUD() {
+  const pad = Math.max(12, W * 0.02), big = clamp(W * 0.05, 26, 52);
+  fighters.forEach((f, i) => {
+    const left = i === 0, x = left ? pad : W - pad; ctx.textAlign = left ? 'left' : 'right'; ctx.textBaseline = 'top';
+    ctx.font = `700 ${big * 0.3}px "Space Grotesk",sans-serif`; ctx.fillStyle = CREAM; ctx.fillText((left ? 'YOU · ' : 'BOT · ') + f.char.name, x, pad);
+    const hot = clamp(f.dmg / 150, 0, 1); ctx.font = `${big}px "Bungee","Space Grotesk",sans-serif`;
+    ctx.fillStyle = INK; ctx.fillText(Math.round(f.dmg) + '%', x + 3, pad + big * 0.38 + 3);
+    ctx.fillStyle = `rgb(255,${(231 - hot * 150) | 0},${(200 - hot * 170) | 0})`; ctx.fillText(Math.round(f.dmg) + '%', x, pad + big * 0.38);
+    for (let s = 0; s < RULES.stocks; s++) { const px = left ? x + 9 + s * 22 : x - 9 - s * 22, py = pad + big * 1.55; ctx.beginPath(); ctx.arc(px, py, 8, 0, 6.283); ctx.fillStyle = s < f.stocks ? (left ? GOLD : PINK) : 'rgba(29,26,57,.5)'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); }
+  });
+}
+
+function render() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBackdrop();
+  ctx.save(); if (shakeAmt > 0.2) ctx.translate(rand(-shakeAmt, shakeAmt), rand(-shakeAmt, shakeAmt) * 0.6);
+  const behind = f => f.falling && f.z < -0.4 && (f.x + f.y) < 0;
+  for (const f of fighters) if (behind(f)) drawFighter(f);
+  drawBuilding();
+  for (const r of rings) {
+    const k = r.t / r.life, rad = r.r0 + (r.r1 - r.r0) * (1 - (1 - k) * (1 - k)), [sx, sy] = iso(r.x, r.y);
+    ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.col; ctx.lineWidth = 3 + 7 * (1 - k); ctx.beginPath();
+    if (r.arc >= 360) ctx.ellipse(sx, sy, rad * S * 1.414, rad * S * 0.707, 0, 0, 6.283);
+    else { const sa = Math.atan2((r.ax + r.ay) * 0.5, r.ax - r.ay), half = r.arc * Math.PI / 360; ctx.ellipse(sx, sy, rad * S * 1.414, rad * S * 0.707, 0, sa - half, sa + half); }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  const items = [{ d: TANK.x + TANK.y, draw: drawTank }];
+  for (const s of stacks) items.push({ d: s.x + s.y, draw: () => { ctx.globalAlpha = s.life < 1 ? 0.5 + 0.5 * Math.sin(time * 30) : 1; drawSpeaker(s.x, s.y, 0, s.pop); ctx.globalAlpha = 1; } });
+  for (const f of fighters) if (!behind(f)) items.push({ d: f.x + f.y + (f.falling ? 50 : 0), draw: () => drawFighter(f) });
+  for (const p of shots) items.push({ d: p.x + p.y, draw: () => drawShot(p) });
+  items.sort((a, b) => a.d - b.d).forEach(i => i.draw());
+  for (const p of parts) { const [sx, sy] = iso(p.x, p.y, Math.max(0, p.z)); ctx.globalAlpha = clamp(p.t * 3, 0, 1); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(sx, sy, p.r * S, 0, 6.283); ctx.fill(); } ctx.globalAlpha = 1;
+  for (const t of texts) { const [sx, sy] = iso(t.x, t.y, t.z); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${t.big ? S * 1.5 : S * 0.6}px "Bungee","Space Grotesk",sans-serif`; ctx.globalAlpha = clamp(t.t * 2.5, 0, 1); ctx.fillStyle = INK; ctx.fillText(t.s, sx + 3, sy + 3); ctx.fillStyle = t.big ? GOLD : CREAM; ctx.fillText(t.s, sx, sy); ctx.globalAlpha = 1; }
+  ctx.restore();
+  if (fighters.length) drawHUD();
+}
+
+// ---------- 5. INPUT + BOOT ----------
+const keys = {}, touch = { mx: 0, my: 0, a: false, b: false };
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+function readPlayer(f) {
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.mx;
+  let iy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + touch.my;
+  // screen directions -> isometric world directions
+  let wx = ix + iy, wy = iy - ix; const m = Math.hypot(wx, wy); if (m > 1) { wx /= m; wy /= m; }
+  f.input.mx = wx; f.input.my = wy;
+  f.input.a = !!(keys.KeyJ || keys.KeyZ || touch.a); f.input.b = !!(keys.KeyK || keys.KeyX || touch.b);
+}
+// touch controls
+const stickEl = document.getElementById('stick'), nub = document.getElementById('nub');
+function stickMove(e) { const r = stickEl.getBoundingClientRect(); let dx = (e.clientX - r.left - 65) / 50, dy = (e.clientY - r.top - 65) / 50; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } touch.mx = dx; touch.my = dy; nub.style.transform = `translate(${dx * 40}px,${dy * 40}px)`; }
+stickEl.addEventListener('pointerdown', e => { stickEl.setPointerCapture(e.pointerId); stickMove(e); });
+stickEl.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') stickMove(e); });
+for (const ev of ['pointerup', 'pointercancel']) stickEl.addEventListener(ev, () => { touch.mx = touch.my = 0; nub.style.transform = ''; });
+for (const [id, k] of [['ta', 'a'], ['tb', 'b']]) { const el = document.getElementById(id); el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); touch[k] = true; }); for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { touch[k] = false; }); }
+if (matchMedia('(pointer: coarse)').matches) document.getElementById('touch').classList.remove('hidden');
+addEventListener('touchstart', () => document.getElementById('touch').classList.remove('hidden'), { once: true });
+
+document.querySelectorAll('.card').forEach(c => c.addEventListener('click', () => { playerChar = c.dataset.char; startMatch(); }));
+document.getElementById('again').addEventListener('click', startMatch);
+document.getElementById('swap').addEventListener('click', () => { document.getElementById('end').classList.add('hidden'); document.getElementById('select').classList.remove('hidden'); });
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+  step(dt); render(); requestAnimationFrame(frame);
+}
+addEventListener('resize', resize); resize();
+// attract mode behind the menu: two bots spar until you pick
+fighters = [makeFighter('dhak', true, -3.5, 1.5, 0), makeFighter('manja', true, 3.5, -1.5, 1)]; running = true;
+const _finish = finish; finish = function () { if (fighters[0].isBot) { fighters = [makeFighter('dhak', true, -3.5, 1.5, 0), makeFighter('manja', true, 3.5, -1.5, 1)]; stacks = []; shots = []; endTimer = 0; } else _finish(); };
+requestAnimationFrame(frame);
+window.__game = { get fighters() { return fighters; }, keys };
+</script>
+</body>
+</html>
