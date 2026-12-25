@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { extractRouterConfig } from "uploadthing/server";
 import { ourFileRouter } from "@/app/api/uploadthing/core";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ModeToggle } from "@/components/ui/mode-toggle";
 import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
@@ -49,11 +50,17 @@ export default function RootLayout({
 			className={`h-full antialiased font-sans ${inter.variable}`}
 		>
 			<body className="min-h-full flex flex-col">
-				<ThemeProvider attribute="class" forcedTheme="light" disableTransitionOnChange>
+				<ThemeProvider
+					attribute="class"
+					defaultTheme="light"
+					enableSystem={false}
+					disableTransitionOnChange
+				>
 					<NextSSRPlugin routerConfig={uploadthingRouterConfig} />
 					<Suspense>
 						<ClerkProvider>{children}</ClerkProvider>
 					</Suspense>
+					<ModeToggle />
 					<Toaster />
 				</ThemeProvider>
 				<Analytics />

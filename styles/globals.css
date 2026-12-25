@@ -85,39 +85,41 @@
 	--sidebar-ring: oklch(0.708 0 0);
 }
 
+/* Notion-style dark: warm charcoal surfaces, its warm grays for secondary text, hairline white-alpha
+   borders, and a single blue accent (Action Blue #097fe8, lifted so small link text stays readable). */
 .dark {
-	--background: oklch(0.145 0 0);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.205 0 0);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.205 0 0);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.985 0 0);
-	--primary-foreground: oklch(0.205 0 0);
-	--secondary: oklch(0.274 0.006 286.033);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.269 0 0);
-	--muted-foreground: oklch(0.708 0 0);
-	--accent: oklch(0.269 0 0);
-	--accent-foreground: oklch(0.707 0.165 254.624);
-	--destructive: oklch(0.704 0.191 22.216);
-	--link: oklch(0.707 0.165 254.624);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.556 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
-	--sidebar: oklch(0.205 0 0);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.985 0 0);
-	--sidebar-primary-foreground: oklch(0.205 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
+	--background: #191919;
+	--foreground: #ebeae8;
+	--card: #202020;
+	--card-foreground: #ebeae8;
+	--popover: #252525;
+	--popover-foreground: #ebeae8;
+	--primary: #ebeae8;
+	--primary-foreground: #191919;
+	--secondary: #2a2a2a;
+	--secondary-foreground: #ebeae8;
+	--muted: #262626;
+	--muted-foreground: #a39e98;
+	--accent: #262626;
+	--accent-foreground: var(--link);
+	--destructive: #f7705c;
+	--link: #4ba3f2;
+	--border: rgb(255 255 255 / 10%);
+	--input: rgb(255 255 255 / 14%);
+	--ring: #78736f;
+	--chart-1: #dddcdc;
+	--chart-2: #a39e98;
+	--chart-3: #78736f;
+	--chart-4: #615d59;
+	--chart-5: #3a3836;
+	--sidebar: #191919;
+	--sidebar-foreground: #ebeae8;
+	--sidebar-primary: #ebeae8;
+	--sidebar-primary-foreground: #191919;
+	--sidebar-accent: #262626;
 	--sidebar-accent-foreground: var(--link);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.556 0 0);
+	--sidebar-border: rgb(255 255 255 / 10%);
+	--sidebar-ring: #78736f;
 }
 
 @layer base {
@@ -171,7 +173,7 @@
 }
 
 .dark ::selection {
-	background-color: var(--muted);
+	background-color: color-mix(in oklab, var(--link) 30%, transparent);
 }
 
 /* Chrome and Safari ignore ::-webkit-scrollbar once the standard properties are set, and
