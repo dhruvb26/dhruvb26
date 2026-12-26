@@ -2,26 +2,31 @@
 import { onPlatform } from "../../engine/collision";
 import type { Fighter, Vec, World } from "../../types";
 import { metres, seconds, share } from "../../vocab";
+import { flameReach } from "./dragon";
 import { step } from "./step";
 
 const TACTICS = {
-	/** It saves the dragon until the rival is at least this close, and then does not always use it. */
-	dragonWithin: metres(8),
+	/** Further away than this the rival walks out of the breath; even then it does not always use it. */
+	dragonWithin: metres(6),
 	dragonOdds: share(0.6),
-	/** Close enough for a Flash Step to go right through the rival. */
+	/** Close enough for a Frost Step to go right through the rival. */
 	stepWithin: metres(2.4),
 	stepOdds: share(0.6),
 	/** About as far as the cord reaches. */
 	cordWithin: metres(7),
 	cordOdds: share(0.3),
+	/** Beyond this most needles miss, so it saves them and closes in first. */
+	needlesWithin: metres(7.5),
 	/** Just past the point where a tap turns into the cord, and well before it. */
 	holdForCord: seconds(0.36),
-	holdForBolt: seconds(0.05),
+	holdForNeedles: seconds(0.05),
 };
 
 export function attack(world: World, bot: Fighter, toTarget: Vec & { distance: number }): void {
-	const isInSweep = toTarget.distance < TACTICS.dragonWithin;
-	if (bot.special >= 1 && isInSweep && world.random() < TACTICS.dragonOdds) {
+	const canBurn =
+		toTarget.distance < TACTICS.dragonWithin &&
+		flameReach(world, bot, Math.atan2(toTarget.y, toTarget.x)) > toTarget.distance;
+	if (bot.special >= 1 && canBurn && world.random() < TACTICS.dragonOdds) {
 		bot.input.special = true;
 		return;
 	}
@@ -36,5 +41,7 @@ export function attack(world: World, bot: Fighter, toTarget: Vec & { distance: n
 		bot.input.b = true;
 	} else if (roll < TACTICS.cordOdds && toTarget.distance < TACTICS.cordWithin) {
 		bot.bot.holdA = TACTICS.holdForCord;
-	} else bot.bot.holdA = TACTICS.holdForBolt;
+	} else if (toTarget.distance < TACTICS.needlesWithin) {
+		bot.bot.holdA = TACTICS.holdForNeedles;
+	}
 }

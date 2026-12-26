@@ -1,14 +1,40 @@
 /**
- * Fighter sprite sheets. Every hero's picture has the same rows.
- *
- * Rows: 0 standing in 8 directions (S, SE, E, NE, N, NW, W, SW), 1 walk front, 2 walk back,
- * 3 attack front, 4 attack back. "Front" faces down-right and "back" up-right; both are mirrored
- * to face left.
+ * Fighter sprite sheets: which pose is where in the picture, and what a fighter holds in it. The
+ * picture and its layout are made by tools/heroes/pack.ts from single frames.
  */
 import type { Arena } from "../arenas/define";
 import type { Hero } from "../heroes/define";
+import type { Vec } from "../types";
 import { type Context2D, canvasFrom, loadImage, mirrored, repaint } from "./canvas";
 import { PALETTE } from "./palette";
+
+/** Eight ways to face, by the points of a compass that lies on the screen: "s" faces the viewer. */
+export type View = "s" | "se" | "e" | "ne" | "n" | "nw" | "w" | "sw";
+
+/** One row of the picture. */
+export interface Strip {
+	row: number;
+	count: number;
+	/** Where the thing in his arm is in each frame, from the feet, if it could be measured. */
+	held?: Vec[];
+}
+
+/** Drawn once from the front (facing down-right) and once from behind (up-right). */
+export interface TwoViews {
+	front: Strip;
+	back: Strip;
+}
+
+interface Poses {
+	/** One frame for each view, in the order of `View`. */
+	stand: Strip;
+	walk: TwoViews;
+	/** Two frames of wind-up, the release, and then back to standing. */
+	cast?: TwoViews;
+	/** Going down on one knee, then two frames that take turns while he stays there. */
+	plant?: TwoViews;
+	dash?: TwoViews;
+}
 
 interface SheetLayout {
 	cellWidth: number;
@@ -17,14 +43,19 @@ interface SheetLayout {
 	footX: number;
 	footY: number;
 	columns: number;
-	/** Frames per row. */
-	frames: [number, number, number, number, number];
-	/** The two attack frames held while charging. The strike comes right after them. */
-	windUp: [number, number];
+	poses: Poses;
 }
 
-export interface Atlas extends SheetLayout {
+interface Held extends Vec {
+	/** His body is in front of it. */
+	behind?: boolean;
+}
+
+export interface Atlas {
 	url: string;
+	layout: SheetLayout;
+	/** Where the foot of the thing in his arm is, in pixels from his feet, for each view. */
+	holds?: Record<View, Held>;
 }
 
 /** A whole sheet and its mirror image. */
@@ -33,16 +64,14 @@ interface Skin {
 	left: HTMLCanvasElement;
 }
 
-export interface FighterSheet extends SheetLayout {
+export interface FighterSheet extends SheetLayout, Pick<Atlas, "holds"> {
 	inSun: Skin;
 	/** Darkened, for whoever is falling. */
 	inPit: Skin;
 	/** White-hot, shown for a moment when hit. */
 	flash: Skin;
-	/** Flame-coloured checkerboard, left behind by a dash. */
+	/** One-colour checkerboard, left behind by a dash. */
 	ghost: Skin;
-	/** One-colour silhouettes in the fighter's three flame tones, for the glow of a full meter. */
-	halo: { dark: Skin; middle: Skin; bright: Skin };
 }
 
 /** The player's sheet and the rival's, looked up by fighter slot. */
@@ -53,6 +82,8 @@ export interface Pose {
 	row: number;
 	column: number;
 	flip: boolean;
+	/** What he carries, from his feet and already mirrored. */
+	held?: Held;
 }
 
 /** Repaint the opaque pixels, and mirror the result. */
@@ -84,13 +115,8 @@ const opaque = (hex: string) => {
 	return [color >> 16, (color >> 8) & 255, color & 255, 255];
 };
 
-const silhouette = (source: HTMLCanvasElement, flame: string): Skin => {
-	const channels = opaque(flame);
-	return recolour(source, (pixel) => pixel.set(channels));
-};
-
-const ghosted = (source: HTMLCanvasElement, flame: string): Skin => {
-	const channels = opaque(flame);
+const ghosted = (source: HTMLCanvasElement, tone: string): Skin => {
+	const channels = opaque(tone);
 	return recolour(source, (pixel, x, y) => {
 		if ((x + y) % 2) pixel.set(channels);
 		else pixel[3] = 0;
@@ -98,21 +124,16 @@ const ghosted = (source: HTMLCanvasElement, flame: string): Skin => {
 };
 
 const loadSheet = (picture: HTMLCanvasElement, hero: Hero, slot: 0 | 1, light: Arena["light"]) => {
-	const { url: _, ...layout } = hero.atlas;
-	const { dye, flames } = hero.outfits[slot];
+	const { layout, holds } = hero.atlas;
+	const { dye, tones } = hero.outfits[slot];
 	const base = dye?.(picture) ?? picture;
-	const [dark, middle, bright] = flames.map((name) => PALETTE[name]);
 	return {
 		...layout,
+		holds,
 		inSun: { right: light(base), left: light(mirrored(base)) },
 		inPit: tinted(base, 0.4, 0.35, 0.56),
 		flash: flashed(base),
-		ghost: ghosted(base, middle),
-		halo: {
-			dark: silhouette(base, dark),
-			middle: silhouette(base, middle),
-			bright: silhouette(base, bright),
-		},
+		ghost: ghosted(base, PALETTE[tones[1]]),
 	};
 };
 

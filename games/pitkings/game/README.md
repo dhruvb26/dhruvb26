@@ -3,7 +3,7 @@
 A pixel-art ring-out brawler, v0.1. Two fighters meet on a round sand platform inside an overgrown
 Roman colosseum, on a sunny day in the 1600s. Every hit adds damage, damage makes you fly further, and
 falling off the rim costs one of three lives. The crowd notices. You play Vyre, a duelist who fights
-with spirit flame; a bot plays a grey-clad mirror of him.
+with frost and carries a dragon egg; a bot plays a grey-clad mirror of him.
 
 ## Run it
 
@@ -46,7 +46,7 @@ the address picks one too.
   a move to watch it done properly. Slow motion, looping, the dummy and its damage, and real cooldowns
   can be switched. The numbers next to a move come from its own file.
 - **Sprites**: every direction and animation at game speed or frame by frame, in both outfits, plus
-  the charge and the parts of the dragon.
+  the stages of the egg and the parts of the dragon.
 - **Keys**: WASD moves, up and down choose, Enter or 1 to 4 plays, R resets, V switches between moves
   and sprites, left and right step through frames, Space pauses them, Esc, Tab or P goes back. On a
   phone, hide the sheet to get the stick and buttons.
@@ -60,9 +60,9 @@ src/
       define.ts     what a hero and a move are made of
       vyre/         everything that is Vyre
         hero.ts       START HERE: body, sprite sheet, outfits, moves
-        bolt.ts cord.ts step.ts dragon.ts    one file per move, its numbers in `tune`
+        needles.ts cord.ts step.ts dragon.ts    one file per move, its numbers in `tune`
         brain.ts tactics.ts                  the bot
-        effects.ts aura.ts dragon-art.ts     what he draws around himself
+        effects.ts egg.ts breath-art.ts dragon-art.ts    what he draws around himself
         outfits.ts    the rival's grey
     arenas/
       define.ts     what an arena is made of
@@ -81,6 +81,7 @@ src/
   styles/           plain CSS
 tools/
   colosseum/        paints the colosseum, the city and the crowd into arenas/colosseum
+  heroes/           packs a hero's frames into one sheet
 ```
 
 **A new hero** is a folder next to `vyre/` with a `hero.ts`, added to `HEROES` in `registry.ts`. The
@@ -96,13 +97,16 @@ match and the preview use the first one in the list.
 
 ## The super: Spirit Dragon
 
-Dealing and taking damage charges it: a second ring at the feet fills and flames grow round the
-fighter, and a bright outline with two circling spirits means ready. Vyre then plants himself and a
-ghost dragon rushes along a winding path from behind him, through the rival and off the far edge.
-The path is marked on the sand for the whole wind-up: step out of it, or Flash Step as the head
-arrives. One dragon hits once. The path, the hit and the numbers are in `heroes/vyre/dragon.ts`,
-the picture in `dragon-art.ts` and the charge in `aura.ts`. `?super=1` in the address starts every
-match fully charged.
+The golden egg in Vyre's arm is the meter. Dealing and taking damage charges it: it goes from dull to
+glowing, a gold ring at his feet fills with it, and it pulses once the dragon is ready. Vyre then
+kneels and presses it into the sand. A ghost dragon bursts up out of that spot, breathes a cone of
+ice-blue flame and sinks back. The cone is marked for a full second before the first flame: walk out
+of it, Frost Step out through its edge, or hide behind the column, which stops the flame. It follows
+the rival, slowly. One breath hits once. His arm stays empty until the meter is a quarter full again.
+
+`heroes/vyre/dragon.ts` has the rules and numbers, `breath-art.ts` the cone and the flame,
+`dragon-art.ts` the animal and `egg.ts` the egg. `?super=1` in the address starts every match fully
+charged.
 
 ## Tuning
 
@@ -111,11 +115,13 @@ Change a number in the `tune` block of the move's file and look at it in the pre
 
 ## Art
 
-- **Vyre** was made with [PixelLab](https://pixellab.ai) and cut to a fixed palette. The sheet has 8
-  standing facings, then rows for walk front, walk back, attack front and attack back. The rival uses
-  the same sheet, recoloured when it loads (`greyed` in `heroes/vyre/outfits.ts`).
+- **Vyre** is a set of single 96 x 96 frames, packed into `vyre.png` and `vyre.json` with
+  `bun tools/heroes/pack.ts <folder with the frames> src/game/heroes/vyre/vyre`. The head of that
+  script says how to name them. Poses that are missing fall back to others. The egg is not in the
+  picture: `holds` in `hero.ts` says where it goes for each direction. The rival uses the same sheet,
+  recoloured when it loads (`greyed` in `heroes/vyre/outfits.ts`).
 - **The dragon** (`dragon.png`) is a head, one straight strip of body and a claw, also from PixelLab.
-  The strip is bent along the path slice by slice while it flies.
+  The strip is bent along its spine slice by slice as it winds up out of the egg.
 - **The platform** (`platform.png`) is a PixelLab image. `arenas/colosseum/stage.ts` holds its outline as measured
   from the picture, and the world is scaled so that the 7 m ring-out circle lands on the outer kerb. To
   swap it, measure the new outline and update that file and `PLATFORM_SIZE` in `render/view.ts`.

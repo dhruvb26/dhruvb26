@@ -8,6 +8,8 @@
 import { writeFileSync } from "node:fs";
 import { SCENE } from "../../src/game/arenas/colosseum/stage";
 import { ACROSS } from "../../src/game/render/view";
+import { hash, noise, Picture, type RampName, shade } from "../picture";
+import { loadPng, savePng } from "../png";
 import {
 	BAY,
 	crownHeight,
@@ -23,8 +25,6 @@ import {
 } from "./bowl";
 import { HORIZON, paintLandscape } from "./landscape";
 import { LOOK_COUNT, paintPeople } from "./people";
-import { hash, noise, Picture, type RampName, shade } from "./picture";
-import { loadPng, savePng } from "./png";
 import { paintStone } from "./stone";
 
 const { width, height, centreX, centreY } = SCENE;

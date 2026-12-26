@@ -1,5 +1,5 @@
 /** A picture painted pixel by pixel, plus the colour ramps and noise everything is painted with. */
-import { dither, hash } from "../../src/game/render/noise";
+import { dither, hash } from "../src/game/render/noise";
 
 export { hash };
 

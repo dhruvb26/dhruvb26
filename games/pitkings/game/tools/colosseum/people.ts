@@ -1,5 +1,5 @@
 /** The audience: small figures in 17th-century dress, each with a few poses. */
-import { type Color, Picture, RAMPS, type RampName } from "./picture";
+import { type Color, Picture, RAMPS, type RampName } from "../picture";
 
 /** One cell of the sheet. Columns: pose x view x light. Rows: looks. */
 const CELL = { width: 15, height: 20 };

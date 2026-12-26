@@ -47,6 +47,8 @@ function createFighter(hero: Hero, slot: 0 | 1, special: number): Fighter {
 		cdB: 0,
 		special,
 		summoning: 0,
+		supers: 0,
+		casting: 0,
 		charging: false,
 		charge: 0,
 		dash: null,

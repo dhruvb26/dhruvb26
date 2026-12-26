@@ -30,7 +30,7 @@ const DEFAULTS: ShowcaseOptions = {
 
 /** How each kind of move is best shown. */
 const DEMOS = {
-	/** Room to see the bolt fly. */
+	/** Room to see the needles fan out. */
 	tap: { from: metres(4.5), lasts: seconds(1.9) },
 	/** Near the end of its reach, so the pull is as long as possible. */
 	hold: { from: metres(6), lasts: seconds(2.4) },

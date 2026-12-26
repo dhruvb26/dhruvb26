@@ -1,18 +1,19 @@
-/** VYRE: a light spirit-flame duelist. Fast, easy to throw, slippery. */
+/** VYRE: a light frost duelist who carries a dragon egg. Fast, easy to throw, slippery. */
 import { mass, metres, metresPerSecond } from "../../vocab";
 import type { Hero } from "../define";
-import { bolt } from "./bolt";
 import { think } from "./brain";
 import { cord } from "./cord";
 import { dragon } from "./dragon";
 import { loadEffects } from "./effects";
+import { needles } from "./needles";
 import { greyed } from "./outfits";
 import { step } from "./step";
+import layout from "./vyre.json";
 import atlasUrl from "./vyre.png";
 
 export const vyre: Hero = {
 	name: "Vyre",
-	summary: "Quick spirit-flame duelist. Fast, and easy to throw.",
+	summary: "Quick frost duelist with a dragon egg. Fast, and easy to throw.",
 	body: {
 		/** Lighter than ordinary: he pays for his speed by flying further. */
 		weight: mass(0.85),
@@ -20,21 +21,27 @@ export const vyre: Hero = {
 		runs: metresPerSecond(6.6),
 		radius: metres(0.48),
 	},
+	/** Picture and layout both come from tools/heroes/pack.ts. */
 	atlas: {
 		url: atlasUrl,
-		cellWidth: 67,
-		cellHeight: 85,
-		footX: 27,
-		footY: 71,
-		columns: 9,
-		frames: [8, 8, 8, 9, 7],
-		windUp: [2, 3],
+		layout,
+		/** Where the egg stands on his hand, facing each way. */
+		holds: {
+			s: { x: 24, y: -24 },
+			se: { x: 19, y: -25 },
+			e: { x: 11, y: -23 },
+			ne: { x: 19, y: -24 },
+			n: { x: 22, y: -24 },
+			nw: { x: -19, y: -24 },
+			w: { x: -11, y: -23 },
+			sw: { x: -19, y: -25 },
+		},
 	},
 	outfits: [
-		{ name: "Blue", flames: ["f0", "f1", "f2"] },
-		{ name: "Grey", flames: ["e0", "e1", "e2"], dye: greyed },
+		{ name: "Blue", tones: ["f0", "f1", "f2"] },
+		{ name: "Grey", tones: ["e0", "e1", "e2"], dye: greyed },
 	],
-	moves: { tap: bolt, hold: cord, b: step, special: dragon },
+	moves: { tap: needles, hold: cord, b: step, special: dragon },
 	think,
 	loadEffects,
 };

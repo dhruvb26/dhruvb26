@@ -5,9 +5,9 @@ import { ARENAS } from "../registry";
 import { createCanvas } from "../render/canvas";
 import { DashTrail, drawFighter, drawGroundMarks } from "../render/draw-fighters";
 import { contactShadow, type Frame } from "../render/frame";
-import { SWING_TIME, walkRate } from "../render/pose";
+import { poseFrom, SWING_TIME, VIEWS, walkRate } from "../render/pose";
 import type { Art } from "../render/renderer";
-import { drawPose } from "../render/sprites";
+import { drawPose, type Strip, type TwoViews, type View } from "../render/sprites";
 import type { Fighter } from "../types";
 
 export interface Study {
@@ -27,7 +27,7 @@ export interface StudyOptions {
 	index: number;
 	/** The hero's own colours, or the rival's. */
 	slot: 0 | 1;
-	/** Keeps flames moving. */
+	/** Keeps the effects moving. */
 	time: number;
 	onSand: boolean;
 }
@@ -45,8 +45,11 @@ const DIRECTIONS = [
 /** Turns and still pictures are not from the match, so these are just comfortable to look at. */
 const TURN_RATE = 2.5;
 const BROWSE_RATE = 0.7;
+/** The three frames after the release take as long as a swing does. */
+const SWING_RATE = 3 / SWING_TIME;
+const KNEEL_RATE = 6;
 
-/** Room for the largest aura around the sprite, and where the feet go in it. */
+/** Room for the glowing egg around the sprite, and where the feet go in it. */
 const STAND = { width: 92, height: 108, footX: 46, footY: 86 };
 
 const nothing = createCanvas(1, 1);
@@ -55,34 +58,41 @@ export function studiesOf(hero: Hero, art: Art): Study[] {
 	const heroArt = art.heroes.get(hero);
 	if (!heroArt) return [];
 	const { sheets, effects } = heroArt;
-	const { frames, windUp } = hero.atlas;
-	const swing = (row: number) => (frames[row] - windUp[1]) / SWING_TIME;
+	const { stand, walk, cast, plant, dash } = hero.atlas.layout.poses;
 
-	const row = (title: string, at: number, rate: number, names?: string[]): Study => ({
+	const strip = (title: string, from: Strip, rate: number, view?: View): Study => ({
 		title,
-		names,
-		count: frames[at],
+		names: view ? undefined : DIRECTIONS,
+		count: from.count,
 		rate,
 		...STAND,
 		draw(context, { index, slot, time, onSand }) {
 			const frame = standFrame(context, art, hero, time, onSand);
 			contactShadow(frame, STAND.footX - 2, STAND.footY + 1, 18);
-			const pose = { row: at, column: index, flip: false };
+			const pose = poseFrom(sheets[slot], from, index, view ?? VIEWS[index]);
 			drawPose(context, sheets[slot], sheets[slot].inSun, pose, STAND.footX, STAND.footY + 2);
 		},
 	});
+	const bothViews = (title: string, views: TwoViews | undefined, rate: number): Study[] =>
+		views
+			? [
+					strip(`${title}, front`, views.front, rate, "se"),
+					strip(`${title}, back`, views.back, rate, "ne"),
+				]
+			: [];
 
-	const charges = [0, 0.5, 1];
+	const { stages } = effects.charge;
 	const charge: Study = {
-		title: "Charge",
-		names: ["Empty", "Half full", "Ready"],
-		count: charges.length,
+		title: effects.charge.title,
+		names: stages.map(({ name }) => name),
+		count: stages.length,
 		rate: BROWSE_RATE,
 		...STAND,
 		draw(context, { index, slot, time, onSand }) {
 			const frame = standFrame(context, art, hero, time, onSand);
 			const fighter = frame.world.fighters[slot];
-			Object.assign(fighter, { special: charges[index], invuln: 0, faceX: 1, faceY: 1 });
+			const { special, supers } = stages[index];
+			Object.assign(fighter, { special, supers, invuln: 0, faceX: 1, faceY: 1 });
 			placeAtCentre(fighter);
 			drawGroundMarks(frame, fighter);
 			drawFighter(frame, fighter, new DashTrail());
@@ -110,11 +120,11 @@ export function studiesOf(hero: Hero, art: Art): Study[] {
 	};
 
 	return [
-		row("Standing", 0, TURN_RATE, DIRECTIONS),
-		row("Walk, front", 1, walkRate(hero)),
-		row("Walk, back", 2, walkRate(hero)),
-		row("Attack, front", 3, swing(3)),
-		row("Attack, back", 4, swing(4)),
+		strip("Standing", stand, TURN_RATE),
+		...bothViews("Walk", walk, walkRate(hero)),
+		...bothViews("Cast", cast, SWING_RATE),
+		...bothViews("Kneel", plant, KNEEL_RATE),
+		...bothViews("Dash", dash, BROWSE_RATE),
 		charge,
 		parts,
 	];

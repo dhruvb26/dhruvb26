@@ -1,3 +1,4 @@
+import { burst } from "../../engine/effects";
 import { metres, metresPerSecond, percent, seconds } from "../../vocab";
 import { defineMove } from "../define";
 
@@ -13,8 +14,8 @@ const inTheAir = {
  * falling: that is his way back, once per fall.
  */
 export const step = defineMove({
-	name: "Flash Step",
-	caption: "Dashes through anyone in the way. Also saves him from a fall.",
+	name: "Frost Step",
+	caption: "Dashes through anyone in the way in a burst of frost. Also saves him from a fall.",
 	input: { button: "b", held: false },
 	tune: {
 		/** Dodge one thing, not everything. */
@@ -35,7 +36,7 @@ export const step = defineMove({
 	},
 	range: ({ dashes, lasts, shovesWithin }) => metres(dashes * lasts + shovesWithin),
 	worksFallingTo: inTheAir.downTo,
-	perform: (_, fighter, { dashes, lasts, shovesWithin, hit }) => {
+	perform: (world, fighter, { dashes, lasts, shovesWithin, hit }) => {
 		const { moveX, moveY } = fighter.input;
 		const tilt = Math.hypot(moveX, moveY);
 		if (tilt >= 0.2) {
@@ -50,6 +51,7 @@ export const step = defineMove({
 			hit,
 			landed: false,
 		};
+		burst(world, { x: fighter.x, y: fighter.y, z: fighter.z + 0.4 }, 9, "frost");
 		if (fighter.falling) {
 			fighter.vz = inTheAir.lift;
 			fighter.airUsed = true;

@@ -4,12 +4,14 @@ import { direction, randomBetween } from "../../engine/math";
 import { rival } from "../../engine/world";
 import type { Fighter, Vec, World } from "../../types";
 import { metres, seconds } from "../../vocab";
+import { breathAge, type Dragon, dragon, isInCone } from "./dragon";
+import { step } from "./step";
 import { attack } from "./tactics";
 
 const HABITS = {
 	/** How far ahead it checks for the rim: a good quarter second of running. */
 	looksAhead: metres(1.8),
-	/** Far enough to see a bolt coming, near enough to throw a cord... */
+	/** Far enough to sidestep half a volley, near enough to throw a cord... */
 	keepsAway: metres(4.8),
 	/** ...give or take this much before it closes in or backs off. */
 	closesInBeyond: metres(0.6),
@@ -20,6 +22,12 @@ const HABITS = {
 	circlesFor: { atLeast: seconds(0.8), atMost: seconds(2) },
 	/** It uses its recovery only once it is really falling. */
 	recoversBelow: metres(-0.6),
+	/** It takes this long to see a marked cone and start running... */
+	noticesAfter: seconds(0.4),
+	/** ...and stays this far clear of its edge. */
+	keepsClear: metres(0.5),
+	/** Still inside this long before the flame comes, it uses its dash. */
+	stepsOutBefore: seconds(0.1),
 };
 
 export function think(world: World, bot: Fighter, dt: number): void {
@@ -27,7 +35,9 @@ export function think(world: World, bot: Fighter, dt: number): void {
 	const target = rival(world, bot);
 	const targetGone = target.dead > 0 || target.eliminated || target.falling;
 
-	const heading = smoothSteering(bot, chooseHeading(world, bot, target, targetGone, dt), dt);
+	const breath = findBreath(world, bot);
+	const wanted = chooseHeading(world, bot, target, targetGone, dt);
+	const heading = smoothSteering(bot, breath ? wayOut(bot, breath) : wanted, dt);
 	input.moveX = heading.x;
 	input.moveY = heading.y;
 	input.b = false;
@@ -44,6 +54,12 @@ export function think(world: World, bot: Fighter, dt: number): void {
 		return;
 	}
 	input.a = false;
+	// The flame is about to come and it is still in the way: step out through the edge.
+	const isLate = breath && breathAge(breath) > -HABITS.stepsOutBefore;
+	if (isLate && bot.cdB <= 0 && bot.stun <= 0 && stepsOnto(bot, input)) {
+		input.b = true;
+		return;
+	}
 	memory.attackIn -= dt;
 	if (memory.attackIn > 0 || targetGone || target.invuln > 0 || bot.stun > 0) return;
 
@@ -56,6 +72,35 @@ export function think(world: World, bot: Fighter, dt: number): void {
 	bot.faceX = toTarget.x;
 	bot.faceY = toTarget.y;
 	attack(world, bot, toTarget);
+}
+
+/** The rival's dragon, if this bot stands in its cone and has noticed. */
+function findBreath(world: World, bot: Fighter): Dragon | undefined {
+	const { breathes, reaches } = dragon.tune;
+	const clear = bot.hero.body.radius + HABITS.keepsClear;
+	return (world.summons as Dragon[]).find(
+		(it) =>
+			it.owner !== bot &&
+			!it.landed &&
+			it.age > HABITS.noticesAfter &&
+			breathAge(it) < breathes &&
+			isInCone(world, it, bot, clear, reaches),
+	);
+}
+
+/** Straight across the cone, to whichever edge is nearer, unless that leads off the platform. */
+function wayOut(bot: Fighter, { x, y, angle }: Dragon): Vec {
+	const across = { x: -Math.sin(angle), y: Math.cos(angle) };
+	const side = (bot.x - x) * across.x + (bot.y - y) * across.y >= 0 ? 1 : -1;
+	const near = { x: across.x * side, y: across.y * side };
+	const { looksAhead } = HABITS;
+	const isSafe = onPlatform(bot.x + near.x * looksAhead, bot.y + near.y * looksAhead);
+	return isSafe ? near : { x: -near.x, y: -near.y };
+}
+
+function stepsOnto(bot: Fighter, { moveX, moveY }: Fighter["input"]): boolean {
+	const { dashes, lasts } = step.tune;
+	return onPlatform(bot.x + moveX * dashes * lasts, bot.y + moveY * dashes * lasts);
 }
 
 function chooseHeading(

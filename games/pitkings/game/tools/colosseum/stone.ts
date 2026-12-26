@@ -1,7 +1,7 @@
 /** Colours the ruin: travertine blocks, arches, stairs, and the plants growing out of them. */
 import { ACROSS } from "../../src/game/render/view";
+import { type Color, clamp, hash, noise, shade, shadowed } from "../picture";
 import { BAY, type Hit, isCollapsed, isShaded, isStair, nearness, SUN } from "./bowl";
-import { type Color, clamp, hash, noise, shade, shadowed } from "./picture";
 
 /** Distance outside an arch in pixels; negative inside it. */
 function archDistance(fromMiddle: number, above: number, halfWidth: number, spring: number) {

@@ -18,6 +18,12 @@ export function direction(from: Vec, to: Vec): Vec & { distance: number } {
 	return { x: dx / divisor, y: dy / divisor, distance: length };
 }
 
+/** A direction turned by an angle in degrees. */
+export function turned({ x, y }: Vec, angle: number): Vec {
+	const [cos, sin] = [Math.cos((angle * TAU) / 360), Math.sin((angle * TAU) / 360)];
+	return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
+
 /** Random number in [min, max) from the world's own generator. */
 export const randomBetween = (random: () => number, min: number, max: number) =>
 	min + random() * (max - min);

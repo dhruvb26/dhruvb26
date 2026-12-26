@@ -8,7 +8,8 @@ type Heat = [hot: ColorName, warm: ColorName, cool: ColorName];
 const PARTICLE_COLORS: Record<ParticleKind, Heat> = {
 	impact: ["w0", "d5", "d3"],
 	hit: ["d5", "g2", "d2"],
-	shot: ["w0", "f2", "f1"],
+	frost: ["w0", "f2", "f1"],
+	gold: ["g3", "g2", "g1"],
 	dust: ["a7", "a5", "a3"],
 };
 

@@ -29,8 +29,11 @@ export const PALETTE = {
 	b0: "#4a2038",
 	b1: "#74303f",
 	// gold
+	g0: "#6b3f1d",
+	g1: "#c4832b",
 	g2: "#fbce52",
-	// spirit flame: the player's, then the rival's
+	g3: "#fff3b0",
+	// frost and ghost light: the player's, then the rival's
 	f0: "#2145b8",
 	f1: "#2e9df0",
 	f2: "#a4ecff",
@@ -48,5 +51,5 @@ export const TEXT_COLORS = { outline: "#0a0a0a", fill: "#fafafa" } as const;
 
 export type ColorName = keyof typeof PALETTE;
 
-/** Dark, middle and bright flame of the outfit a fighter wears. */
-export const flamesOf = ({ hero, slot }: Fighter) => hero.outfits[slot].flames;
+/** Dark, middle and bright tone of the outfit a fighter wears. */
+export const tonesOf = ({ hero, slot }: Fighter) => hero.outfits[slot].tones;

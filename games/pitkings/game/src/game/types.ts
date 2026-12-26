@@ -86,6 +86,10 @@ export interface Fighter extends Position {
 	special: number;
 	/** Seconds left planted on the spot during a super. */
 	summoning: number;
+	/** Supers used so far this match. */
+	supers: number;
+	/** Seconds left of the wind-up of a tap that is on its way, 0 when there is none. */
+	casting: number;
 	charging: boolean;
 	/** Seconds A has been held for the current charge. */
 	charge: number;
@@ -116,7 +120,9 @@ export interface Shot extends Vec {
 	vx: number;
 	vy: number;
 	radius: number;
+	/** Below 0 it is spent, and stays stuck in the sand for `rests` seconds more. */
 	life: number;
+	rests: number;
 	/** Drags whoever it hits toward the thrower instead of pushing them away. */
 	pulls: boolean;
 	hit: Hit;
@@ -129,7 +135,7 @@ export interface Summon extends Vec {
 	advance(dt: number): boolean;
 }
 
-export type ParticleKind = "impact" | "hit" | "shot" | "dust";
+export type ParticleKind = "impact" | "hit" | "frost" | "gold" | "dust";
 
 export interface Particle extends Position {
 	kind: ParticleKind;

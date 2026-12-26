@@ -66,11 +66,13 @@ function handleButtons(world: World, fighter: Fighter, dt: number): void {
 
 	if (canAct && pressedSpecial && fighter.special >= 1 && !fighter.falling && !fighter.dash) {
 		fighter.charging = false;
+		fighter.casting = 0;
 		performMove(world, fighter, "special");
 	}
 
 	const isFree = canAct && fighter.summoning <= 0;
-	if (isFree && pressedA && fighter.cdA <= 0 && !fighter.falling) {
+	if (fighter.casting > 0) finishTap(world, fighter, dt, isFree);
+	if (isFree && pressedA && fighter.cdA <= 0 && fighter.casting <= 0 && !fighter.falling) {
 		fighter.charging = true;
 		fighter.charge = 0;
 	}
@@ -79,7 +81,7 @@ function handleButtons(world: World, fighter: Fighter, dt: number): void {
 		if (fighter.falling) fighter.charging = false;
 		else if (!input.a) {
 			fighter.charging = false;
-			if (fighter.charge < hero.moves.hold.tune.windUp) performMove(world, fighter, "tap");
+			if (fighter.charge < hero.moves.hold.tune.windUp) startTap(world, fighter);
 			else performMove(world, fighter, "hold");
 		}
 	}
@@ -93,6 +95,20 @@ function handleButtons(world: World, fighter: Fighter, dt: number): void {
 	fighter.previousA = input.a;
 	fighter.previousB = input.b;
 	fighter.previousSpecial = input.special;
+}
+
+/** A tap without a wind-up goes off at once. */
+function startTap(world: World, fighter: Fighter): void {
+	const { windUp } = fighter.hero.moves.tap.tune;
+	if (windUp > 0) fighter.casting = windUp;
+	else performMove(world, fighter, "tap");
+}
+
+/** Being hit or falling before the wind-up is over calls the tap off. */
+function finishTap(world: World, fighter: Fighter, dt: number, isFree: boolean): void {
+	fighter.casting = isFree && !fighter.falling ? countDown(fighter.casting, dt) : 0;
+	if (fighter.casting > 0 || !isFree || fighter.falling) return;
+	performMove(world, fighter, "tap");
 }
 
 /** Ease walking speed toward what the stick asks for. */
@@ -181,6 +197,7 @@ function ringOut(world: World, fighter: Fighter): void {
 	fighter.charging = false;
 	fighter.dash = null;
 	fighter.summoning = 0;
+	fighter.casting = 0;
 	addShake(world, 14);
 	cheer(world, "ringOut", fighter.x, fighter.y);
 

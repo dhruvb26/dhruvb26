@@ -2,7 +2,7 @@
 import { repaint } from "../../render/canvas";
 
 /**
- * Every blue turns grey. Bright cloth and flames go to white and dark cloth to charcoal; skin
+ * Every blue turns grey. Bright cloth and ice go to white and dark cloth to charcoal; skin
  * stays as it is. `keepsShading` leaves bright parts as bright as they were.
  */
 export const greyed = (picture: HTMLCanvasElement, keepsShading = false): HTMLCanvasElement => {

@@ -1,6 +1,6 @@
 /** Everything beyond the walls: sky, clouds, the skyline of old Rome, fields and trees. */
 import { ACROSS, DOWN } from "../../src/game/render/view";
-import { type Color, clamp, hash, noise, type Picture, type RampName, shade } from "./picture";
+import { type Color, clamp, hash, noise, type Picture, type RampName, shade } from "../picture";
 
 /** Rows above the platform's centre. */
 export const HORIZON = -304;

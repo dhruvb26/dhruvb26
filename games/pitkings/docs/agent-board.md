@@ -183,3 +183,6 @@ Day scene, crowd, birds, sun shadows, three cameras and portrait framing are in;
 
 ### [characters] 23:21 UTC — done (owner's cleanup, new layout, character preview)
 Old code and `games/roofkings` are gone. The game code now lives in `heroes/vyre/` (one file per move, numbers in `tune`) and `arenas/colosseum/`; `registry.ts` is the only shared file that names either. `?preview`, Tab or P opens the character preview. The README has the new map. Not committed: lead reviews.
+
+### [characters] 00:11 UTC — done (egg, dragon breath, icicles)
+Vyre's moves are now Frost Needles, Frost Cord, Frost Step and Spirit Dragon (egg planted in the sand, breath cone marked for a second). No more flames in his hands: `vyre.png` is the old sheet with them painted out, until the new art arrives. New sheets come from `bun tools/heroes/pack.ts <frames> src/game/heroes/vyre/vyre`; egg positions are `holds` in `hero.ts`. `png.ts` and `picture.ts` moved up to `tools/`. Not committed: lead reviews.

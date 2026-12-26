@@ -6,7 +6,7 @@
  * platform. The near half is sunk and flattened, or it would hide the fight.
  */
 import { ACROSS, DOWN } from "../../src/game/render/view";
-import { hash, noise, smooth } from "./picture";
+import { hash, noise, smooth } from "../picture";
 
 export const UP = 24;
 const TAU = Math.PI * 2;

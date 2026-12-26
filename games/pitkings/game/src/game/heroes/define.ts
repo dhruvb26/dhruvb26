@@ -3,7 +3,7 @@ import type { Frame } from "../render/frame";
 import type { ColorName } from "../render/palette";
 import type { Atlas, Pose } from "../render/sprites";
 import type { Button, Fighter, MoveKind, Shot, Summon, Vec, World } from "../types";
-import type { Hit, Mass, Metres, MetresPerSecond, Seconds, Share } from "../vocab";
+import type { Count, Hit, Mass, Metres, MetresPerSecond, Seconds, Share } from "../vocab";
 
 /** The numbers every move has. Each move adds its own. */
 export interface Tune {
@@ -11,7 +11,10 @@ export interface Tune {
 	cooldown: Seconds;
 	/** Between committing to the move and it going off. */
 	windUp: Seconds;
+	/** Each hit, if it can land more than one. */
 	hit: Hit;
+	/** How many of those one use can land at most. Left out means one. */
+	hits?: Count;
 }
 
 /** A super also says how its meter fills and how long the caster stays planted. */
@@ -44,8 +47,8 @@ export const defineMove = <T extends Tune>(
 /** One colouring of a hero: the player wears the first, the rival the second. */
 interface Outfit {
 	name: string;
-	/** Dark, middle and bright flame. */
-	flames: [ColorName, ColorName, ColorName];
+	/** Dark, middle and bright, for everything drawn around the hero. */
+	tones: [ColorName, ColorName, ColorName];
 	/** Repaints the hero's own pictures. Leave it out to keep them as they are. */
 	dye?: (picture: HTMLCanvasElement, keepsShading?: boolean) => HTMLCanvasElement;
 }
@@ -66,12 +69,14 @@ export interface HeroEffects {
 	/** While a held move is ready to go. */
 	aiming(frame: Frame, fighter: Fighter): void;
 	behind(frame: Frame, fighter: Fighter, pose: Pose, x: number, y: number, tremble: number): void;
-	inFront(frame: Frame, fighter: Fighter, x: number, y: number): void;
+	inFront(frame: Frame, fighter: Fighter, pose: Pose, x: number, y: number, tremble: number): void;
 	shot(frame: Frame, shot: Shot): void;
 	/** The super: its mark on the sand, itself, and whether `at` is nearer to the viewer. */
 	summonMark(frame: Frame, summon: Summon): void;
 	summon(frame: Frame, summon: Summon): void;
 	standsInFront(summon: Summon, at: Vec): boolean;
+	/** How the super meter looks on the hero, for the character preview. */
+	charge: { title: string; stages: ({ name: string } & Pick<Fighter, "special" | "supers">)[] };
 	parts: { title: string; items: ArtPart[] };
 }
 

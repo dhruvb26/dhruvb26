@@ -8,5 +8,6 @@ export function performMove(world: World, fighter: Fighter, kind: MoveKind): voi
 	const { cooldown } = move.tune;
 	if (kind === "b") fighter.cdB = cooldown;
 	else if (kind !== "special") fighter.cdA = cooldown;
+	if (kind === "special") fighter.supers++;
 	fighter.lastMove = { kind, at: world.time };
 }

@@ -1,15 +1,24 @@
 import { PLATFORM } from "../rules";
 import type { Fighter, Shot, World } from "../types";
-import { type Hit, type Metres, type MetresPerSecond, metres, type Seconds } from "../vocab";
+import {
+	type Degrees,
+	degrees,
+	type Hit,
+	type Metres,
+	type MetresPerSecond,
+	metres,
+	type Seconds,
+	seconds,
+} from "../vocab";
 import { circlesOverlap } from "./collision";
 import { burst } from "./effects";
 import { aimDirection, applyHit } from "./hits";
-import { direction } from "./math";
+import { direction, turned } from "./math";
 import { rival } from "./world";
 
-/** Nothing out here can be hit any more. */
-const OUT_OF_PLAY = PLATFORM.radius * 2;
-/** Shots leave the hand this far in front of whoever throws them. */
+/** Whatever flies over the rim is lost: nobody out there can be hit. */
+const OUT_OF_PLAY = PLATFORM.radius + 0.3;
+/** Shots start this far in front of whoever throws them. */
 const ARM = metres(0.7);
 
 interface ShotTune {
@@ -21,16 +30,28 @@ interface ShotTune {
 
 export const reachOf = ({ flies, fadesAfter }: ShotTune) => metres(ARM + flies * fadesAfter);
 
+interface Throw {
+	kind: string;
+	pulls?: boolean;
+	/** Starts this far to the side. */
+	beside?: Metres;
+	/** Turned away from the target by this much. */
+	aside?: Degrees;
+	/** Stays stuck in the sand for this long once it has flown its distance. */
+	rests?: Seconds;
+}
+
 /** Throw something where the fighter is looking, or at the rival if that is close enough. */
 export function throwShot(
 	world: World,
 	owner: Fighter,
 	{ flies, radius, fadesAfter, hit }: ShotTune,
-	{ kind, pulls = false }: { kind: string; pulls?: boolean },
+	{ kind, pulls = false, beside = metres(0), aside = degrees(0), rests = seconds(0) }: Throw,
 ): void {
-	const aim = aimDirection(world, owner);
-	const x = owner.x + aim.x * ARM;
-	const y = owner.y + aim.y * ARM;
+	const ahead = aimDirection(world, owner);
+	const aim = turned(ahead, aside);
+	const x = owner.x + ahead.x * ARM - ahead.y * beside;
+	const y = owner.y + ahead.y * ARM + ahead.x * beside;
 	world.shots.push({
 		kind,
 		owner,
@@ -41,6 +62,7 @@ export function throwShot(
 		vy: aim.y * flies,
 		radius,
 		life: fadesAfter,
+		rests,
 		pulls,
 		hit,
 	});
@@ -49,17 +71,19 @@ export function throwShot(
 export function updateShots(world: World, dt: number): void {
 	const surviving: Shot[] = [];
 	for (const shot of world.shots) {
+		if (shot.life <= 0) {
+			shot.life -= dt;
+			if (shot.life > -shot.rests) surviving.push(shot);
+			continue;
+		}
 		shot.x += shot.vx * dt;
 		shot.y += shot.vy * dt;
 		shot.life -= dt;
-		const spent =
-			shot.life <= 0 ||
-			Math.hypot(shot.x, shot.y) > OUT_OF_PLAY ||
-			hitsColumn(world, shot) ||
-			hitsRival(world, shot);
-		if (!spent) surviving.push(shot);
+		const isStopped =
+			Math.hypot(shot.x, shot.y) > OUT_OF_PLAY || hitsColumn(world, shot) || hitsRival(world, shot);
+		if (!isStopped && (shot.life > 0 || shot.rests > 0)) surviving.push(shot);
 		else if (!shot.pulls) {
-			burst(world, { x: shot.x, y: shot.y, z: 0.8 }, 4, "shot");
+			burst(world, { x: shot.x, y: shot.y, z: 0.8 }, 4, "frost");
 		}
 	}
 	world.shots = surviving;

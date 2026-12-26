@@ -1,10 +1,9 @@
 /**
- * The ghost dragon. One straight strip of body is bent along the dragon's path slice by slice, so
- * it can wind freely; the head is a sprite of its own. It is painted into a layer first, which
- * lets the whole animal be see-through at once and gives it one halo.
+ * The ghost dragon. One straight strip of body is bent along a spine that winds up out of the
+ * planted egg, slice by slice; the head is a sprite of its own. It is painted into a layer first,
+ * which lets the whole animal be see-through at once and gives it one halo.
  */
-import { clamp } from "../../engine/math";
-import { STEP } from "../../engine/step";
+import { clamp, lerp } from "../../engine/math";
 import {
 	type Context2D,
 	canvasFrom,
@@ -12,20 +11,15 @@ import {
 	createCanvas,
 	loadImage,
 } from "../../render/canvas";
-import { contactShadow, dot, type Frame, pixelRing, toScreen } from "../../render/frame";
+import { dot, type Frame, toScreen } from "../../render/frame";
 import { hash } from "../../render/noise";
-import { flamesOf, PALETTE } from "../../render/palette";
-import { ACROSS } from "../../render/view";
-import { PLATFORM } from "../../rules";
+import { PALETTE, tonesOf } from "../../render/palette";
+import { SQUASH } from "../../render/view";
 import type { Vec } from "../../types";
 import type { Hero } from "../define";
-import { drawFlame } from "./aura";
-import { type Dragon, dragonHead, dragonPoint, dragon as move } from "./dragon";
+import { drawConeMark, drawIce, paintFlame, smoothDragon } from "./breath-art";
+import { breathAge, type Dragon, dragon as move } from "./dragon";
 import dragonUrl from "./dragon.png";
-
-/** Where its path starts, and how long the whole animal is, in metres. */
-const START = -move.tune.risesBehind;
-const LENGTH = move.tune.body;
 
 /** Where the parts are in dragon.png, and the pixel each one turns around. */
 const HEAD = { x: 0, y: 0, width: 97, height: 72, pivotX: 30, pivotY: 33 };
@@ -37,20 +31,16 @@ export const DRAGON_PARTS = [
 	{ name: "Body", ...BODY },
 	{ name: "Claw", ...CLAW },
 ];
-/** Metres from the head at which a pair of claws hangs down. */
-const CLAWS = [2, 5.6];
-/** Body width at the neck, compared with the strip in the picture. */
-const NECK = 1.45;
-/** Metres the head and the body slices are apart. */
-const SLICE = 0.045;
-const NECK_GAP = 0.1;
-/** Metres from where the rules say the dragon is back to the head's pivot: the snout touches
- * whoever is hit at the moment they are hit. */
-const SNOUT = 67 / ACROSS - 0.9;
-const MOST_TILT = 0.85;
-/** The dragon fades away over the last metres of its path. */
-const FADE_FROM = PLATFORM.radius * 2 - 1.5;
-const FADE_OVER = 4.5;
+/** Screen pixels between two slices of the body. */
+const SLICE = 1.25;
+/** Body width at the head and where it leaves the ground, compared with the strip in the picture. */
+const NECK = 1.12;
+const ROOT = 0.8;
+/** Where the claws hang, in parts of the way from the ground to the head. */
+const CLAWS = [0.42, 0.68];
+/** The mouth, from the head's pivot. */
+const MOUTH = { x: 46, y: 13 };
+const MOST_TILT = 0.6;
 
 /** One per outfit. */
 type DragonSheets = [HTMLCanvasElement, HTMLCanvasElement];
@@ -62,100 +52,6 @@ export async function loadDragonSheets(outfits: Hero["outfits"]): Promise<Dragon
 	return [worn(outfits[0]), worn(outfits[1])];
 }
 
-const headOf = (frame: Frame, dragon: Dragon) =>
-	dragonHead({ ...dragon, age: dragon.age + (frame.blend - 1) * STEP });
-
-/** Marks everything the dragon is about to sweep, for as long as it has not passed. */
-function drawDragonWarning(frame: Frame, dragon: Dragon): void {
-	const { time } = frame.world;
-	const { windUp, reaches } = move.tune;
-	const [dark, middle, bright] = flamesOf(dragon.owner);
-	const head = headOf(frame, dragon);
-	// The mark races out along the path in the first half of the wind-up.
-	const reached = START + clamp(dragon.age / (windUp * 0.5), 0, 1) * PLATFORM.radius * 2.6;
-	const { context } = frame;
-	const onSand = ({ x, y }: Vec) => Math.hypot(x, y) < PLATFORM.radius - 0.25;
-	const edge = (along: number, side: number): Vec => {
-		const at = dragonPoint(dragon, along);
-		const next = dragonPoint(dragon, along + 0.05);
-		const length = Math.hypot(next.x - at.x, next.y - at.y) || 1;
-		return {
-			x: at.x - ((next.y - at.y) / length) * side,
-			y: at.y + ((next.x - at.x) / length) * side,
-		};
-	};
-
-	context.fillStyle = PALETTE[dark];
-	const crawl = Math.floor(time * 16);
-	const from = Math.max(START, head);
-	for (let i = Math.ceil(from / 0.06); i * 0.06 < reached; i++) {
-		const along = i * 0.06;
-		// Rungs of a moving ladder fill the lane...
-		const isRung = (((i - crawl) % 12) + 12) % 12 < 5;
-		context.globalAlpha = isRung ? 0.34 : 0.16;
-		const [leftX, leftY] = toScreen(frame, edge(along, -reaches));
-		const [rightX, rightY] = toScreen(frame, edge(along, reaches));
-		if (onSand(edge(along, reaches)) && onSand(edge(along, -reaches))) {
-			context.lineWidth = 2;
-			context.strokeStyle = PALETTE[dark];
-			context.beginPath();
-			context.moveTo(leftX, leftY);
-			context.lineTo(rightX, rightY);
-			context.stroke();
-		}
-		context.globalAlpha = 1;
-		// ...between two solid edges.
-		for (const side of [-reaches, reaches]) {
-			const at = edge(along, side);
-			if (!onSand(at)) continue;
-			const [x, y] = toScreen(frame, at);
-			dot(frame, x - 1, y, 3, 2, "n1");
-			dot(frame, x - 1, y - 1, 2, 2, isRung ? bright : middle);
-		}
-	}
-
-	// The rift it comes out of stays open until the tail is through.
-	const rift = dragonPoint(dragon, START);
-	if (head < START + LENGTH && onSand(rift)) {
-		const [x, y] = toScreen(frame, rift);
-		const size = 20 * clamp(dragon.age / (windUp * 0.4), 0, 1);
-		const broken = (_: number, i: number) => ((i >> 2) + crawl) % 5 !== 0;
-		contactShadow(frame, x, y, size * 0.9);
-		pixelRing(frame, x, y, size + 1, dark, 3);
-		pixelRing(frame, x, y, size - 1, middle, 2, broken);
-		pixelRing(frame, x, y, size - 4, bright, 1, broken);
-	}
-
-	// A ring closes on the caster while they gather the flame.
-	if (dragon.age < windUp) {
-		const [x, y] = toScreen(frame, dragon);
-		const inward = 1 - (((dragon.age / windUp) * 2) % 1);
-		pixelRing(frame, x, y, 16 + inward * 34, dark, 3, (_, i) => (i >> 2) % 3 !== 0);
-		pixelRing(frame, x, y, 15 + inward * 34, bright, 2, (_, i) => (i >> 2) % 3 !== 0);
-	}
-}
-
-/** Height above the sand: up out of the ground, a long wave, and off over the far wall. */
-function heightAt(along: number, time: number): number {
-	const rise = clamp((along - START) / 2.4, 0, 1);
-	const leave = Math.max(0, along - PLATFORM.radius * 1.7);
-	return 0.9 * rise * (2 - rise) + Math.sin(along * 1.1 - time * 5) * 0.3 * rise + leave * 0.35;
-}
-
-/** Whether something standing at `at` should be drawn on top of the dragon. */
-function standsInFront(dragon: Dragon, at: Vec): boolean {
-	let nearest = Number.POSITIVE_INFINITY;
-	let depth = 0;
-	for (let along = START; along < PLATFORM.radius * 2; along += 0.3) {
-		const point = dragonPoint(dragon, along);
-		const gap = Math.hypot(point.x - at.x, point.y - at.y);
-		if (gap >= nearest) continue;
-		nearest = gap;
-		depth = point.x + point.y;
-	}
-	return at.x + at.y > depth - 0.5;
-}
-
 export class DragonPainter {
 	private readonly layer = context2d(createCanvas(1, 1));
 	private readonly silhouette = context2d(createCanvas(1, 1));
@@ -165,26 +61,28 @@ export class DragonPainter {
 
 	/** What it takes care of among Vyre's effects. */
 	readonly effects = {
-		summonMark: drawDragonWarning,
+		summonMark: drawConeMark,
 		summon: (frame: Frame, dragon: Dragon) => this.draw(frame, dragon),
-		standsInFront,
+		standsInFront: (dragon: Dragon, at: Vec) => at.x + at.y > dragon.x + dragon.y,
 	};
 
 	private draw(frame: Frame, dragon: Dragon): void {
-		const head = headOf(frame, dragon);
-		if (head <= START) return;
+		const { windUp, rises, breathes, sinks } = move.tune;
+		const it = smoothDragon(frame, dragon);
+		drawIce(frame, dragon);
+		if (it.age < windUp - rises) return;
 		const { context, calm, world } = frame;
 		const { width, height } = frame.view;
-		const fade = clamp(1 - (head - LENGTH * 0.5 - FADE_FROM) / FADE_OVER, 0, 1);
-		this.drawShadow(frame, dragon, head);
-		this.drawWisps(frame, dragon, head);
+		const leaving = clamp((breathAge(it) - breathes) / sinks, 0, 1);
+		const fade = 1 - leaving ** 2;
 
-		this.fit(width, height);
-		this.paintBody(frame, dragon, head - SNOUT);
+		const risen = clamp((it.age - windUp + rises) / (rises * 0.8), 0, 1);
+		const out = (1 - (1 - risen) ** 3) * (1 - leaving ** 1.6);
+		const stance = stanceOf(frame, it, out);
 
 		// One colour, blurred by shrinking it: the glow. Dark first, so it stands off bright sand.
 		const { layer, silhouette, small } = this;
-		const paintGlow = (color: string, alpha: number, spread: number) => {
+		const paintGlow = (color: string, alpha: number, spread: number, fade = 1) => {
 			silhouette.globalCompositeOperation = "copy";
 			silhouette.drawImage(layer.canvas, 0, 0);
 			silhouette.globalCompositeOperation = "source-in";
@@ -211,17 +109,34 @@ export class DragonPainter {
 			);
 			context.imageSmoothingEnabled = false;
 		};
-		const [dark, middle, bright] = flamesOf(dragon.owner).map((name) => PALETTE[name]);
+		const [dark, middle, bright] = tonesOf(it.owner).map((name) => PALETTE[name]);
 		const pulse = calm ? 0 : Math.sin(world.time * 9) * 0.06;
-		paintGlow(middle, (calm ? 0.35 : 0.6) + pulse, 14);
-		paintGlow(dark, 0.8, 4);
-		context.globalAlpha = 0.76 * fade;
+		const drawFlame = () => {
+			if (breathAge(it) < 0) return;
+			this.fit(width, height);
+			paintFlame(frame, layer, it, stance.mouth);
+			context.globalAlpha = calm ? 0.7 : 0.84;
+			context.drawImage(layer.canvas, 0, 0);
+			context.globalCompositeOperation = "lighter";
+			paintGlow(middle, calm ? 0.12 : 0.3, 10);
+			context.globalCompositeOperation = "source-over";
+			context.globalAlpha = 1;
+		};
+		// Breathing away from the viewer, the flame is on the far side of the head.
+		const isAway = Math.cos(it.angle) + Math.sin(it.angle) < -0.3;
+		if (isAway) drawFlame();
+		this.fit(width, height);
+		this.paintDragon(it, stance);
+		paintGlow(middle, (calm ? 0.35 : 0.6) + pulse, 14, fade);
+		paintGlow(dark, 0.8, 4, fade);
+		context.globalAlpha = 0.8 * fade;
 		context.drawImage(layer.canvas, 0, 0);
 		context.globalCompositeOperation = "lighter";
-		paintGlow(bright, (calm ? 0.08 : 0.2) + pulse, 7);
+		paintGlow(bright, (calm ? 0.08 : 0.2) + pulse, 7, fade);
 		context.globalCompositeOperation = "source-over";
 		context.globalAlpha = 1;
-		this.drawMotes(frame, dragon, head, fade);
+		drawMotes(frame, it, fade);
+		if (!isAway) drawFlame();
 	}
 
 	private fit(width: number, height: number): void {
@@ -235,113 +150,191 @@ export class DragonPainter {
 		this.layer.imageSmoothingEnabled = false;
 	}
 
-	private paintBody(frame: Frame, dragon: Dragon, head: number): void {
+	private paintDragon(it: Dragon, { spine, length, head, flip, tilt }: Stance): void {
 		const { layer } = this;
-		const sheet = this.sheets[dragon.owner.slot];
-		const { time } = frame.world;
-		const at = (along: number) =>
-			toScreen(frame, dragonPoint(dragon, along), heightAt(along, time));
-		/** Fins stay on top whichever way it flies. */
-		const flip = dragon.aimX - dragon.aimY < 0 ? -1 : 1;
-		const angleAt = (along: number, reach: number) => {
-			const [x0, y0] = at(along - reach);
-			const [x1, y1] = at(along + reach);
-			return Math.atan2(y1 - y0, x1 - x0);
-		};
-		const place = (along: number, reach: number, scale: number) => {
-			const [x, y] = at(along);
-			layer.setTransform(1, 0, 0, 1, x, y);
-			layer.rotate(angleAt(along, reach));
-			layer.scale(scale, scale * flip);
-		};
-		/** 0 at the neck, 1 at the tip of the tail. */
-		const thickness = (back: number) => {
-			const tail = clamp((back / LENGTH - 0.45) / 0.55, 0, 1);
-			return NECK * (1 - tail ** 1.4 * 0.88);
-		};
-
-		for (let i = Math.floor(LENGTH / SLICE); i >= 0; i--) {
-			const back = NECK_GAP + i * SLICE;
-			const along = head - back;
-			if (along < START) continue;
-			for (const claw of CLAWS) {
-				if (Math.abs(back - claw) > SLICE / 2) continue;
-				place(along, 0.3, 1.5);
-				drawPart(layer, sheet, CLAW, CLAW.pivotX, CLAW.pivotY - 8);
-			}
-			// Thin where it squeezes up out of the ground.
-			const emerged = clamp((along - START) / 1.3, 0.15, 1) ** 0.6;
-			place(along, 0.25, thickness(back) * emerged);
-			// Slices overlap by a pixel or two, so bends never open gaps.
-			const column = (((BODY.width - Math.floor(i * 0.87)) % BODY.width) + BODY.width) % BODY.width;
-			const slice = Math.min(3, BODY.width - column);
-			layer.drawImage(
-				sheet,
-				BODY.x + column,
-				BODY.y,
-				slice,
-				BODY.height,
-				-1.5,
-				-BODY.pivotY,
-				slice,
-				BODY.height,
-			);
+		const sheet = this.sheets[it.owner.slot];
+		const slices: (Joint & { part: number; index: number })[] = [];
+		for (let index = 0; index * SLICE < length; index++) {
+			slices.push({ ...jointAt(spine, length - index * SLICE), index, part: 0 });
 		}
-		if (head < START) return;
-		// The head never tips far enough to be seen from above: its profile is what reads.
-		const angle = angleAt(head, 0.5);
-		const level = flip > 0 ? 0 : Math.PI;
-		const tilt = Math.atan2(Math.sin(angle - level), Math.cos(angle - level));
-		const [x, y] = at(head);
-		layer.setTransform(1, 0, 0, 1, x, y);
-		layer.rotate(level + clamp(tilt, -MOST_TILT, MOST_TILT));
-		layer.scale(1, flip);
+		for (const slice of slices)
+			slice.part = slice.along / Math.max(1, spine[spine.length - 1].along);
+		// The far side of the coil first. Slices next to each other keep their order.
+		slices.sort((a, b) => a.depth - b.depth || b.index - a.index);
+		for (const { x, y, angle, part, index } of slices) {
+			const width = ROOT + (NECK - ROOT) * clamp(part * 1.4, 0, 1);
+			// Its back is always up; where it turns over it twists through its narrow side.
+			const lean = Math.cos(angle) * 2.2;
+			const twist = (lean < 0 ? -1 : 1) * clamp(Math.abs(lean), 0.6, 1);
+			const place = () => {
+				layer.setTransform(1, 0, 0, 1, x, y);
+				layer.rotate(angle);
+			};
+			for (const claw of CLAWS) {
+				if (Math.abs(part * spine[spine.length - 1].along - claw * length) > SLICE / 2) continue;
+				place();
+				layer.scale(1.3, 1.3 * Math.sign(twist));
+				drawPart(layer, sheet, CLAW, CLAW.pivotX, CLAW.pivotY - 6);
+			}
+			place();
+			layer.scale(width, width * twist);
+			const column = BODY.width - 3 - (Math.floor(index * 1.1) % (BODY.width - 3));
+			const { height, pivotY } = BODY;
+			layer.drawImage(sheet, BODY.x + column, BODY.y, 3, height, -1.5, -pivotY, 3, height);
+		}
+
+		layer.setTransform(1, 0, 0, 1, head.x, head.y);
+		layer.rotate(tilt);
+		layer.scale(flip, 1);
 		drawPart(layer, sheet, HEAD, HEAD.pivotX, HEAD.pivotY);
 	}
+}
 
-	private drawShadow(frame: Frame, dragon: Dragon, head: number): void {
-		const tail = Math.max(START, head - LENGTH);
-		for (let along = tail; along < head + 1; along += 0.35) {
-			const [x, y] = toScreen(frame, dragonPoint(dragon, along));
-			contactShadow(frame, x, y, 8);
+/** How it holds itself at this moment. */
+interface Stance {
+	spine: Joint[];
+	/** Pixels of the spine that are out of the ground. */
+	length: number;
+	head: Joint;
+	/** -1 when it looks left. */
+	flip: 1 | -1;
+	tilt: number;
+	mouth: Vec;
+}
+
+/** `out` says how much of it has left the ground, 0 to 1. */
+function stanceOf(frame: Frame, it: Dragon, out: number): Stance {
+	const spine = spineOf(frame, it);
+	const length = spine[spine.length - 1].along * out;
+	const head = jointAt(spine, length);
+	const aheadX = Math.cos(it.angle) - Math.sin(it.angle);
+	const aheadY = (Math.cos(it.angle) + Math.sin(it.angle)) * SQUASH;
+	const flip = aheadX < 0 ? -1 : 1;
+	// It looks up while it climbs, then down its nose at what it is about to burn. It never tips
+	// far enough to be seen from above: its profile is what reads.
+	const climbing = 1 - clamp((out - 0.6) / 0.4, 0, 1);
+	const down = Math.atan2(aheadY, Math.abs(aheadX)) * 0.7 + 0.28 - climbing * 1.1;
+	const tilt = clamp(down, -1.1, MOST_TILT) * flip;
+	const { x, y } = MOUTH;
+	const mouth = {
+		x: head.x + Math.cos(tilt) * x * flip - Math.sin(tilt) * y,
+		y: head.y + Math.sin(tilt) * x * flip + Math.cos(tilt) * y,
+	};
+	return { spine, length, head, flip, tilt, mouth };
+}
+
+/** A point on the dragon's spine, on screen. */
+interface Joint extends Vec {
+	/** Pixels from where it leaves the ground. */
+	along: number;
+	/** Which way the body runs here. */
+	angle: number;
+	/** Larger is nearer to the viewer. */
+	depth: number;
+}
+
+const JOINTS = 64;
+/** The part of the spine that is wound round the hole; the rest is neck. */
+const COILED = 0.56;
+
+/** Up out of the egg in one turn, then a swan's neck that leans over the cone. */
+function spineOf(frame: Frame, it: Dragon): Joint[] {
+	const { time } = frame.world;
+	const sway = Math.sin(time * 2.6);
+	// It rears back just before the flame, and leans into it.
+	const breath = breathAge(it);
+	const rearing = clamp((breath + 0.3) / 0.2, 0, 1);
+	const lunge = clamp((breath + 0.06) / 0.12, 0, 1);
+	const forward = 0.7 - rearing * 0.6 + lunge * 1.1;
+	const ahead = { x: Math.cos(it.angle), y: Math.sin(it.angle) };
+	const head = {
+		x: ahead.x * forward - ahead.y * sway * 0.12,
+		y: ahead.y * forward + ahead.x * sway * 0.12,
+		z: 4.1 + rearing * 0.35 - lunge * 0.8 + Math.sin(time * 3.7) * 0.08,
+	};
+	const coil = (part: number) => {
+		const turn = it.angle + it.coils * (Math.PI * 0.9 + part * Math.PI * 2.1) + sway * 0.12;
+		const wide = 0.1 + 0.95 * Math.sin(Math.PI * clamp(part * 0.8 + 0.06, 0, 1));
+		return { x: Math.cos(turn) * wide, y: Math.sin(turn) * wide, z: part * 2 - 0.25 };
+	};
+	const end = coil(1);
+	const before = coil(0.96);
+	const pull = 14;
+	const leaves = {
+		x: end.x + (end.x - before.x) * pull,
+		y: end.y + (end.y - before.y) * pull,
+		z: end.z + 1.5,
+	};
+	const arrives = { x: head.x - ahead.x * 1.5, y: head.y - ahead.y * 1.5, z: head.z + 0.25 };
+	const joints: Joint[] = [];
+	for (let i = 0; i <= JOINTS; i++) {
+		const t = i / JOINTS;
+		let at = coil(t / COILED);
+		if (t > COILED) {
+			const b = (t - COILED) / (1 - COILED);
+			const a = 1 - b;
+			const mix = (axis: "x" | "y" | "z") =>
+				a ** 3 * end[axis] +
+				3 * a * a * b * leaves[axis] +
+				3 * a * b * b * arrives[axis] +
+				b ** 3 * head[axis];
+			at = { x: mix("x"), y: mix("y"), z: mix("z") };
 		}
+		const [x, y] = toScreen(frame, { x: it.x + at.x, y: it.y + at.y }, at.z);
+		joints.push({ x, y, along: 0, angle: 0, depth: at.x + at.y });
 	}
+	return measured(joints);
+}
 
-	/** Small flames left standing along the path, dying down after the tail has gone. */
-	private drawWisps(frame: Frame, dragon: Dragon, head: number): void {
-		const [dark, middle, bright] = flamesOf(dragon.owner);
-		const { time } = frame.world;
-		for (let along = START; along < Math.min(head, PLATFORM.radius * 2); along += 0.28) {
-			const age = (head - along) / 16;
-			if (age > 1) continue;
-			const seed = Math.round(along * 100);
-			const point = dragonPoint(dragon, along);
-			const at = {
-				x: point.x + (hash(seed, 1) - 0.5) * 1.7,
-				y: point.y + (hash(seed, 2) - 0.5) * 1.7,
-			};
-			if (Math.hypot(at.x, at.y) > PLATFORM.radius - 0.2) continue;
-			const [x, y] = toScreen(frame, at);
-			const flicker = Math.floor(hash(seed, Math.floor(time * 10)) * 3);
-			const tall = Math.round((1 - age) * (6 + hash(seed, 3) * 8)) + flicker;
-			drawFlame(frame, x, y, tall, 3.4, dark);
-			drawFlame(frame, x, y - 1, tall - 3, 2.4, middle);
-			drawFlame(frame, x, y - 1, tall * 0.45, 1.3, bright);
-		}
-	}
+/** Fill in how far along every joint is and which way the body runs there. */
+function measured(joints: Joint[]): Joint[] {
+	joints.forEach((joint, i) => {
+		const last = joints[Math.max(0, i - 1)];
+		joint.along = last.along + Math.hypot(joint.x - last.x, joint.y - last.y);
+	});
+	joints.forEach((joint, i) => {
+		const from = joints[Math.max(0, i - 3)];
+		const to = joints[Math.min(joints.length - 1, i + 3)];
+		joint.angle = Math.atan2(to.y - from.y, to.x - from.x);
+	});
+	return joints;
+}
 
-	private drawMotes(frame: Frame, dragon: Dragon, head: number, fade: number): void {
-		const [, middle, bright] = flamesOf(dragon.owner);
-		const { time } = frame.world;
-		for (let i = 0; i < 46 * fade; i++) {
-			const life = (time * (0.7 + hash(i, 5) * 0.6) + hash(i, 6)) % 1;
-			const along = head - hash(i, 7) * LENGTH;
-			if (along < START) continue;
-			const [x, y] = toScreen(frame, dragonPoint(dragon, along), heightAt(along, time));
-			const drift = (hash(i, 8) - 0.5) * 46 + Math.sin(life * 6 + i) * 3;
-			const size = life < 0.5 ? 2 : 1;
-			dot(frame, x + drift, y + 12 - life * 46, size, size, i % 3 ? bright : middle);
-		}
+function jointAt(spine: Joint[], along: number): Joint {
+	const next = Math.max(
+		1,
+		spine.findIndex((joint) => joint.along >= along),
+	);
+	const [a, b] = [spine[next - 1], spine[next]];
+	const part = clamp((along - a.along) / (b.along - a.along || 1), 0, 1);
+	const turn = Math.atan2(Math.sin(b.angle - a.angle), Math.cos(b.angle - a.angle));
+	return {
+		x: lerp(a.x, b.x, part),
+		y: lerp(a.y, b.y, part),
+		along,
+		angle: a.angle + turn * part,
+		depth: lerp(a.depth, b.depth, part),
+	};
+}
+
+/** Cold sparks rising all around it. */
+function drawMotes(frame: Frame, it: Dragon, fade: number): void {
+	const [, middle, bright] = tonesOf(it.owner);
+	const [x, y] = toScreen(frame, it);
+	const { time } = frame.world;
+	for (let i = 0; i < 34 * fade; i++) {
+		const life = (time * (0.6 + hash(i, 5) * 0.6) + hash(i, 6)) % 1;
+		const angle = hash(i, 7) * Math.PI * 2 + life * 2;
+		const size = life < 0.5 ? 2 : 1;
+		const away = 14 + hash(i, 8) * 34;
+		dot(
+			frame,
+			x + Math.cos(angle) * away,
+			y + Math.sin(angle) * away * SQUASH - life * 95,
+			size,
+			size,
+			i % 3 ? bright : middle,
+		);
 	}
 }
 

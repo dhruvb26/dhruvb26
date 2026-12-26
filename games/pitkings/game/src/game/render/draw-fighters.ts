@@ -13,7 +13,7 @@ import {
 	toScreen,
 } from "./frame";
 import { hash } from "./noise";
-import { type ColorName, flamesOf } from "./palette";
+import { type ColorName, tonesOf } from "./palette";
 import { choosePose } from "./pose";
 import { drawPose, type Pose } from "./sprites";
 import { SQUASH } from "./view";
@@ -71,7 +71,7 @@ export function drawFighter(frame: Frame, fighter: Fighter, dashTrail: DashTrail
 	const tremble = fighter.stun > 0 ? (Math.floor(time * 40) % 2 ? 1 : -1) : 0;
 	if (!fighter.falling) effects.behind(frame, fighter, pose, x, y, tremble);
 	drawPose(context, sheet, skin, pose, x + tremble, y + 2);
-	if (!fighter.falling) effects.inFront(frame, fighter, x, y);
+	if (!fighter.falling) effects.inFront(frame, fighter, pose, x, y, tremble);
 }
 
 /** A small arrow at the side of the screen when the camera cannot fit the rival in. */
@@ -130,8 +130,7 @@ export class DashTrail {
 					startY,
 					startX - aheadX * length,
 					startY - aheadY * length,
-					(px, py, index) =>
-						dot(frame, px, py, 1, 1, index < 5 ? "w0" : flamesOf(ghost.fighter)[1]),
+					(px, py, index) => dot(frame, px, py, 1, 1, index < 5 ? "w0" : tonesOf(ghost.fighter)[1]),
 				);
 			}
 		});

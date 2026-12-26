@@ -129,12 +129,12 @@ const rounded = (value: number, unit: string) => `${Number(value.toFixed(1))} ${
 
 /** The move's own numbers, straight from its file. */
 function factsOf(move: Move, hero: Hero): [label: string, value: string][] {
-	const { hit, cooldown, windUp } = move.tune;
+	const { hit, hits = 1, cooldown, windUp } = move.tune;
 	const flies = (damage: number) =>
-		rounded(shoveDistance(shoveSpeed(hit, percent(damage), hero.body.weight)), "m");
+		rounded(shoveDistance(shoveSpeed(hit, percent(damage), hero.body.weight)) * hits, "m");
 	const isSuper = move === hero.moves.special;
 	return [
-		["Damage", `${hit.damage}%`],
+		["Damage", hits > 1 ? `${hits} x ${hit.damage}%` : `${hit.damage}%`],
 		["Range", rounded(move.range(move.tune), "m")],
 		["Knockback at 0%", flies(0)],
 		["Knockback at 100%", flies(100)],
