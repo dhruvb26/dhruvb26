@@ -74,3 +74,21 @@ button {
 	height: 100%;
 	image-rendering: pixelated;
 }
+
+/* The one control on the match page: opens the character preview. */
+.open-preview {
+	position: fixed;
+	top: max(12px, env(safe-area-inset-top));
+	left: max(12px, env(safe-area-inset-left));
+	z-index: 5;
+	padding: 8px 12px;
+	border: 1px solid #333333;
+	background: rgb(10 10 10 / 0.85);
+	color: #fafafa;
+	font: 500 13px/1 "Geist Mono", ui-monospace, monospace;
+	cursor: pointer;
+}
+.open-preview:hover {
+	background: #155dfc;
+	border-color: #155dfc;
+}

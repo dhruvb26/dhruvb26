@@ -16,7 +16,11 @@ export function usePreviewMode(): [boolean, (isPreview: boolean) => void] {
 	const [isPreview, setPreview] = useState(isAsked);
 
 	const change = useCallback((next: boolean) => {
-		window.history.pushState(null, "", addressFor(next));
+		try {
+			window.history.pushState(null, "", addressFor(next));
+		} catch {
+			// An embedded page may not be allowed to change its address; the mode still switches.
+		}
 		setPreview(next);
 	}, []);
 

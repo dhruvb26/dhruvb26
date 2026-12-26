@@ -23,6 +23,11 @@ export function App() {
 			<canvas ref={canvas} className="stage" />
 			{game && isPreview && <Preview game={game} touch={touch} onLeave={() => setPreview(false)} />}
 			{game && touch && !isPreview && <TouchControls game={game} />}
+			{game && !isPreview && (
+				<button type="button" className="open-preview" onClick={() => setPreview(true)}>
+					Preview character
+				</button>
+			)}
 		</>
 	);
 }
