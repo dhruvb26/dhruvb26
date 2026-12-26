@@ -27,14 +27,14 @@ export const vyre: Hero = {
 		layout,
 		/** Where the egg stands on his hand, facing each way. */
 		holds: {
-			s: { x: 24, y: -24 },
-			se: { x: 19, y: -25 },
-			e: { x: 11, y: -23 },
-			ne: { x: 19, y: -24 },
-			n: { x: 22, y: -24 },
-			nw: { x: -19, y: -24 },
-			w: { x: -11, y: -23 },
-			sw: { x: -19, y: -25 },
+			s: { x: 9, y: -22 },
+			se: { x: 8, y: -22 },
+			e: { x: 6, y: -22 },
+			ne: { x: 9, y: -23 },
+			n: { x: 9, y: -23 },
+			nw: { x: -9, y: -23 },
+			w: { x: -6, y: -22 },
+			sw: { x: -8, y: -22 },
 		},
 	},
 	outfits: [
