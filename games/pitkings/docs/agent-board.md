@@ -186,3 +186,6 @@ Old code and `games/roofkings` are gone. The game code now lives in `heroes/vyre
 
 ### [characters] 00:11 UTC — done (egg, dragon breath, icicles)
 Vyre's moves are now Frost Needles, Frost Cord, Frost Step and Spirit Dragon (egg planted in the sand, breath cone marked for a second). No more flames in his hands: `vyre.png` is the old sheet with them painted out, until the new art arrives. New sheets come from `bun tools/heroes/pack.ts <frames> src/game/heroes/vyre/vyre`; egg positions are `holds` in `hero.ts`. `png.ts` and `picture.ts` moved up to `tools/`. Not committed: lead reviews.
+
+### [characters] 01:32 UTC — done
+Vyre is redrawn in code: azure tang jacket, short hair, gold cuffs, plus real kneel, coat flare and dash frames. New: tools/heroes/puppet.ts and tools/heroes/vyre/{draw,heads}.ts. pack.ts also reads egg places from a held.json. Not committed.

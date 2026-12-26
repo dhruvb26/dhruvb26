@@ -85,7 +85,10 @@ button {
 	border: 1px solid #333333;
 	background: rgb(10 10 10 / 0.85);
 	color: #fafafa;
-	font: 500 13px/1 "Geist Mono", ui-monospace, monospace;
+	font:
+		500 13px / 1 "Geist Mono",
+		ui-monospace,
+		monospace;
 	cursor: pointer;
 }
 .open-preview:hover {

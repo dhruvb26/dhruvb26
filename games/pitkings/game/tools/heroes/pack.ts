@@ -6,9 +6,10 @@
  * writes vyre.png and vyre.json (where every pose is). Frames are called <pose>_<view>_<nn>.png and
  * are all 96 x 96 with the point between the feet at (48, 80). If there is a second folder next to
  * the first, called the same plus "-egg", with the same frames holding the egg, the place of the egg
- * is measured from it; otherwise the game uses the places in the hero's own file.
+ * is measured from it; a held.json among the frames gives it outright, by frame. Otherwise the game
+ * uses the places in the hero's own file.
  */
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { Picture } from "../picture";
 import { loadPng, savePng } from "../png";
 
@@ -23,7 +24,14 @@ const POSES = ["walk", "cast", "plant", "dash"];
 interface Strip {
 	row: number;
 	count: number;
-	held?: { x: number; y: number }[];
+	held?: Held[];
+}
+
+/** The foot of what he holds, from the point between his feet. */
+interface Held {
+	x: number;
+	y: number;
+	behind?: boolean;
 }
 
 const [folder, target] = process.argv.slice(2);
@@ -33,6 +41,10 @@ const files = readdirSync(folder)
 	.filter((name) => /^[a-z]+_[a-z]+_\d\d\.png$/.test(name))
 	.sort();
 
+const known: Record<string, Held> = existsSync(`${folder}/held.json`)
+	? JSON.parse(readFileSync(`${folder}/held.json`, "utf8"))
+	: {};
+
 const isGold = (data: Uint8ClampedArray, at: number) =>
 	data[at + 3] > 0 &&
 	data[at] > 140 &&
@@ -40,7 +52,9 @@ const isGold = (data: Uint8ClampedArray, at: number) =>
 	data[at + 1] > data[at] * 0.6;
 
 /** The foot of the gold that only the picture with the egg has. */
-function measure(name: string) {
+function measure(name: string): Held | null {
+	const given = known[name.replace(".png", "")];
+	if (given) return given;
 	if (!existsSync(`${withEgg}/${name}`)) return null;
 	const full = loadPng(`${withEgg}/${name}`).data;
 	const empty = loadPng(`${folder}/${name}`).data;

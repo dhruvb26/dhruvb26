@@ -81,7 +81,7 @@ src/
   styles/           plain CSS
 tools/
   colosseum/        paints the colosseum, the city and the crowd into arenas/colosseum
-  heroes/           packs a hero's frames into one sheet
+  heroes/           draws Vyre's frames and packs a hero's frames into one sheet
 ```
 
 **A new hero** is a folder next to `vyre/` with a `hero.ts`, added to `HEROES` in `registry.ts`. The
@@ -117,8 +117,11 @@ Change a number in the `tune` block of the move's file and look at it in the pre
 
 - **Vyre** is a set of single 96 x 96 frames, packed into `vyre.png` and `vyre.json` with
   `bun tools/heroes/pack.ts <folder with the frames> src/game/heroes/vyre/vyre`. The head of that
-  script says how to name them. Poses that are missing fall back to others. The egg is not in the
-  picture: `holds` in `hero.ts` says where it goes for each direction. The rival uses the same sheet,
+  script says how to name them, so frames from anywhere can replace these. The current ones are drawn
+  in code: `bun tools/heroes/vyre/draw.ts <folder>` poses a small body (`puppet.ts`) and adds the
+  hand-drawn heads from `heads.ts`; clothes, colours and poses are all in `draw.ts`. Poses that are
+  missing fall back to others. The egg is not in the picture: its place comes with the frames, or
+  else from `holds` in `hero.ts`. The rival uses the same sheet,
   recoloured when it loads (`greyed` in `heroes/vyre/outfits.ts`).
 - **The dragon** (`dragon.png`) is a head, one straight strip of body and a claw, also from PixelLab.
   The strip is bent along its spine slice by slice as it winds up out of the egg.

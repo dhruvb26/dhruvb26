@@ -16,7 +16,7 @@ export interface Strip {
 	row: number;
 	count: number;
 	/** Where the thing in his arm is in each frame, from the feet, if it could be measured. */
-	held?: Vec[];
+	held?: Held[];
 }
 
 /** Drawn once from the front (facing down-right) and once from behind (up-right). */
