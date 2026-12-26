@@ -52,6 +52,9 @@ const KNEEL_RATE = 6;
 /** Room for the glowing egg around the sprite, and where the feet go in it. */
 const STAND = { width: 92, height: 108, footX: 46, footY: 86 };
 
+/** Canvas pixels per game pixel in a study, so a fighter drawn finer than the arena shows it. */
+export const STUDY_FINENESS = 4;
+
 const nothing = createCanvas(1, 1);
 
 export function studiesOf(hero: Hero, art: Art): Study[] {
@@ -141,7 +144,8 @@ function standFrame(
 	time: number,
 	onSand: boolean,
 ): Frame {
-	const { width, height } = context.canvas;
+	const fine = context.getTransform().a;
+	const [width, height] = [context.canvas.width / fine, context.canvas.height / fine];
 	const frame: Frame = {
 		context,
 		view: {

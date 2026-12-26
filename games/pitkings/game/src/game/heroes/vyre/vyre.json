@@ -1,9 +1,10 @@
 {
 	"cellWidth": 58,
-	"cellHeight": 64,
+	"cellHeight": 65,
 	"footX": 29,
-	"footY": 62,
+	"footY": 63,
 	"columns": 8,
+	"detail": 3,
 	"poses": {
 		"stand": {
 			"row": 0,

@@ -4,7 +4,8 @@
  *   bun tools/heroes/pack.ts <folder with the frames> src/game/heroes/vyre/vyre
  *
  * writes vyre.png and vyre.json (where every pose is). Frames are called <pose>_<view>_<nn>.png and
- * are all 96 x 96 with the point between the feet at (48, 80). If there is a second folder next to
+ * are all 96 x 96 with the point between the feet at (48, 80), or a whole multiple of that for a
+ * fighter drawn finer than the game's pixels. If there is a second folder next to
  * the first, called the same plus "-egg", with the same frames holding the egg, the place of the egg
  * is measured from it; a held.json among the frames gives it outright, by frame. Otherwise the game
  * uses the places in the hero's own file.
@@ -89,30 +90,38 @@ for (const pose of POSES) {
 
 /** Everything any frame uses, so that no cell is larger than it has to be. */
 const pictures = new Map(rows.flat().map((name) => [name, loadPng(`${folder}/${name}`)]));
-const box = { left: SIZE, top: SIZE, right: 0, bottom: 0 };
+/** Frames may be drawn finer than the game's pixels: 288 x 288 is three picture pixels to one. */
+const detail = [...pictures.values()][0].width / SIZE;
+if (!Number.isInteger(detail)) throw new Error(`Frames must be a multiple of ${SIZE} wide`);
+const full = SIZE * detail;
+const box = { left: full, top: full, right: 0, bottom: 0 };
 for (const [name, { width, height, data }] of pictures) {
-	if (width !== SIZE || height !== SIZE) throw new Error(`${name} is ${width} x ${height}`);
-	for (let i = 0; i < SIZE * SIZE; i++) {
+	if (width !== full || height !== full) throw new Error(`${name} is ${width} x ${height}`);
+	for (let i = 0; i < full * full; i++) {
 		if (data[i * 4 + 3] === 0) continue;
-		box.left = Math.min(box.left, (i % SIZE) - 1);
-		box.right = Math.max(box.right, (i % SIZE) + 2);
-		box.top = Math.min(box.top, Math.floor(i / SIZE) - 1);
-		box.bottom = Math.max(box.bottom, Math.floor(i / SIZE) + 2);
+		box.left = Math.min(box.left, (i % full) - detail);
+		box.right = Math.max(box.right, (i % full) + 2 * detail);
+		box.top = Math.min(box.top, Math.floor(i / full) - detail);
+		box.bottom = Math.max(box.bottom, Math.floor(i / full) + 2 * detail);
 	}
 }
-const [left, top] = [Math.max(0, box.left), Math.max(0, box.top)];
-const cellWidth = Math.min(SIZE, box.right) - left;
-const cellHeight = Math.min(SIZE, box.bottom) - top;
+/** In the game's pixels. */
+const [left, top] = [
+	Math.max(0, Math.floor(box.left / detail)),
+	Math.max(0, Math.floor(box.top / detail)),
+];
+const cellWidth = Math.min(SIZE, Math.ceil(box.right / detail)) - left;
+const cellHeight = Math.min(SIZE, Math.ceil(box.bottom / detail)) - top;
 const columns = Math.max(...rows.map((row) => row.length));
 
-const sheet = new Picture(columns * cellWidth, rows.length * cellHeight);
+const sheet = new Picture(columns * cellWidth * detail, rows.length * cellHeight * detail);
 rows.forEach((names, row) => {
 	names.forEach((name, column) => {
 		const { data } = pictures.get(name) as Picture;
-		for (let y = 0; y < cellHeight; y++) {
-			const from = ((y + top) * SIZE + left) * 4;
-			const to = ((row * cellHeight + y) * sheet.width + column * cellWidth) * 4;
-			sheet.data.set(data.subarray(from, from + cellWidth * 4), to);
+		for (let y = 0; y < cellHeight * detail; y++) {
+			const from = ((y + top * detail) * full + left * detail) * 4;
+			const to = ((row * cellHeight * detail + y) * sheet.width + column * cellWidth * detail) * 4;
+			sheet.data.set(data.subarray(from, from + cellWidth * detail * 4), to);
 		}
 	});
 });
@@ -123,6 +132,7 @@ const layout = {
 	footX: FOOT.x - left,
 	footY: FOOT.y - top,
 	columns,
+	...(detail > 1 ? { detail } : {}),
 	poses,
 };
 savePng(`${target}.png`, sheet);

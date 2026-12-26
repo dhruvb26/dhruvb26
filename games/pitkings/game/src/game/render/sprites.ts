@@ -43,6 +43,8 @@ interface SheetLayout {
 	footX: number;
 	footY: number;
 	columns: number;
+	/** Picture pixels per game pixel, for a fighter drawn finer than the arena. One if left out. */
+	detail?: number;
 	poses: Poses;
 }
 
@@ -58,10 +60,11 @@ export interface Atlas {
 	holds?: Record<View, Held>;
 }
 
-/** A whole sheet and its mirror image. */
+/** A whole sheet in one lighting. */
 interface Skin {
 	right: HTMLCanvasElement;
-	left: HTMLCanvasElement;
+	/** Its mirror image, kept only where the light makes the two sides differ. */
+	left?: HTMLCanvasElement;
 }
 
 export interface FighterSheet extends SheetLayout, Pick<Atlas, "holds"> {
@@ -86,16 +89,15 @@ export interface Pose {
 	held?: Held;
 }
 
-/** Repaint the opaque pixels, and mirror the result. */
-function recolour(
+/** Repaint the pixels that are not clear. */
+const recolour = (
 	source: HTMLCanvasElement,
 	paint: (pixel: Uint8ClampedArray, x: number, y: number) => void,
-): Skin {
-	const right = repaint(source, (pixel, x, y) => {
+): Skin => ({
+	right: repaint(source, (pixel, x, y) => {
 		if (pixel[3] > 0) paint(pixel, x, y);
-	});
-	return { right, left: mirrored(right) };
-}
+	}),
+});
 
 /** In the dark red and green fade faster than blue. */
 const tinted = (source: HTMLCanvasElement, red: number, green: number, blue: number): Skin =>
@@ -115,10 +117,11 @@ const opaque = (hex: string) => {
 	return [color >> 16, (color >> 8) & 255, color & 255, 255];
 };
 
-const ghosted = (source: HTMLCanvasElement, tone: string): Skin => {
+/** The checks are one game pixel wide, however fine the picture is. */
+const ghosted = (source: HTMLCanvasElement, tone: string, detail: number): Skin => {
 	const channels = opaque(tone);
 	return recolour(source, (pixel, x, y) => {
-		if ((x + y) % 2) pixel.set(channels);
+		if ((Math.floor(x / detail) + Math.floor(y / detail)) % 2) pixel.set(channels);
 		else pixel[3] = 0;
 	});
 };
@@ -133,7 +136,7 @@ const loadSheet = (picture: HTMLCanvasElement, hero: Hero, slot: 0 | 1, light: A
 		inSun: { right: light(base), left: light(mirrored(base)) },
 		inPit: tinted(base, 0.4, 0.35, 0.56),
 		flash: flashed(base),
-		ghost: ghosted(base, PALETTE[tones[1]]),
+		ghost: ghosted(base, PALETTE[tones[1]], layout.detail ?? 1),
 	};
 };
 
@@ -151,17 +154,35 @@ export function drawPose(
 	x: number,
 	y: number,
 ): void {
-	const { cellWidth, cellHeight, columns, footX, footY } = sheet;
-	const sourceColumn = flip ? columns - 1 - column : column;
+	const { cellWidth, cellHeight, columns, footX, footY, detail = 1 } = sheet;
+	const mirror = flip ? skin.left : undefined;
+	const wasSmooth = context.imageSmoothingEnabled;
+	// A fine picture is shrunk to the screen's own pixels, which only looks right smoothed.
+	context.imageSmoothingEnabled = detail > 1;
+	context.imageSmoothingQuality = "high";
+	context.save();
+	context.translate(x, y);
+	if (flip) {
+		// Mirror about the column of pixels his feet stand on: either the picture as it is drawn,
+		// or by taking the cell from a picture that is already mirrored.
+		context.translate(1, 0);
+		context.scale(-1, 1);
+	}
+	if (mirror) {
+		context.translate(cellWidth - 2 * footX, 0);
+		context.scale(-1, 1);
+	}
 	context.drawImage(
-		flip ? skin.left : skin.right,
-		sourceColumn * cellWidth,
-		row * cellHeight,
-		cellWidth,
-		cellHeight,
-		x - (flip ? cellWidth - 1 - footX : footX),
-		y - footY,
+		mirror ?? skin.right,
+		(mirror ? columns - 1 - column : column) * cellWidth * detail,
+		row * cellHeight * detail,
+		cellWidth * detail,
+		cellHeight * detail,
+		-footX,
+		-footY,
 		cellWidth,
 		cellHeight,
 	);
+	context.restore();
+	context.imageSmoothingEnabled = wasSmooth;
 }

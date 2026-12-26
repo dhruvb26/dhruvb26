@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Game } from "../../game/game";
 import type { Hero } from "../../game/heroes/define";
-import { type Study, type StudyOptions, studiesOf } from "../../game/preview/studies";
+import {
+	STUDY_FINENESS,
+	type Study,
+	type StudyOptions,
+	studiesOf,
+} from "../../game/preview/studies";
 import { usePolled } from "../use-polled";
 import { Choice, OFF_ON, Row } from "./list";
 import { useKeys } from "./use-keys";
@@ -125,7 +130,10 @@ export function SpritesTab({ hero, game, touch }: SpritesTabProps) {
 function paint(canvas: HTMLCanvasElement, study: Study, options: StudyOptions): void {
 	const context = canvas.getContext("2d");
 	if (!context) return;
+	context.setTransform(1, 0, 0, 1, 0, 0);
 	context.clearRect(0, 0, canvas.width, canvas.height);
+	context.setTransform(STUDY_FINENESS, 0, 0, STUDY_FINENESS, 0, 0);
+	context.imageSmoothingEnabled = false;
 	study.draw(context, options);
 }
 
@@ -167,7 +175,7 @@ function Picture({ study, index, slot, onSand }: PictureProps) {
 
 	return (
 		<div ref={box} className="picture">
-			<canvas ref={canvas} width={width} height={height} />
+			<canvas ref={canvas} width={width * STUDY_FINENESS} height={height * STUDY_FINENESS} />
 		</div>
 	);
 }
@@ -177,5 +185,12 @@ function Thumbnail({ study, index }: { study: Study; index: number }) {
 	useEffect(() => {
 		if (canvas.current) paint(canvas.current, study, { index, slot: 0, time: 1, onSand: false });
 	}, [study, index]);
-	return <canvas ref={canvas} width={study.width} height={study.height} />;
+	return (
+		<canvas
+			ref={canvas}
+			width={study.width * STUDY_FINENESS}
+			height={study.height * STUDY_FINENESS}
+			style={{ width: study.width, height: study.height }}
+		/>
+	);
 }

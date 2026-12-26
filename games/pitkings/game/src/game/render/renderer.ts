@@ -52,8 +52,6 @@ function shakeOffset({ shake }: World): Vec {
 export class Renderer {
 	private readonly screen: Context2D;
 	private readonly buffer = context2d(createCanvas(1, 1));
-	/** Only used when the zoom is not a whole number. */
-	private readonly enlarged = context2d(createCanvas(1, 1));
 	private readonly dashTrail = new DashTrail();
 	private view: View;
 	private readonly camera = new Camera();
@@ -87,12 +85,20 @@ export class Renderer {
 		this.fitCanvases();
 	}
 
+	/**
+	 * Buffer pixels per game pixel. The arena is pixel art and gains nothing from it, but a fighter
+	 * drawn finer than the arena keeps as much of its detail as the screen can show.
+	 */
+	private get fineness(): number {
+		return Math.max(1, Math.ceil(this.view.zoom));
+	}
+
 	private fitCanvases(): void {
 		const { view, canvas, buffer } = this;
 		canvas.width = view.deviceWidth;
 		canvas.height = view.deviceHeight;
-		buffer.canvas.width = view.width;
-		buffer.canvas.height = view.height;
+		buffer.canvas.width = view.width * this.fineness;
+		buffer.canvas.height = view.height * this.fineness;
 	}
 
 	render(world: World, blend: number, settings: Settings): void {
@@ -111,7 +117,7 @@ export class Renderer {
 			calm: settings.reduceFlashes,
 		};
 
-		context.setTransform(1, 0, 0, 1, 0, 0);
+		context.setTransform(this.fineness, 0, 0, this.fineness, 0, 0);
 		context.imageSmoothingEnabled = false;
 		this.drawArena(frame);
 		this.drawScene(frame);
@@ -180,26 +186,14 @@ export class Renderer {
 		if (!frame.calm) for (const text of world.texts) drawHitStar(frame, text);
 	}
 
-	/** Scale the finished frame up to the real screen. */
+	/** Put the finished frame on the real screen. */
 	private present(): void {
-		const { buffer, screen, enlarged, view } = this;
+		const { buffer, screen, view } = this;
 		const { width, height, zoom } = view;
-		if (Number.isInteger(zoom)) {
-			screen.imageSmoothingEnabled = false;
-			screen.drawImage(buffer.canvas, 0, 0, width * zoom, height * zoom);
-			return;
-		}
-		// Between whole sizes: enlarge past the target, then shrink smoothly. Pixels stay crisp and
-		// all the same size, with only their edges softened.
-		const whole = Math.ceil(zoom);
-		if (enlarged.canvas.width !== width * whole || enlarged.canvas.height !== height * whole) {
-			enlarged.canvas.width = width * whole;
-			enlarged.canvas.height = height * whole;
-		}
-		enlarged.imageSmoothingEnabled = false;
-		enlarged.drawImage(buffer.canvas, 0, 0, width * whole, height * whole);
-		screen.imageSmoothingEnabled = true;
+		// Between whole sizes the buffer is larger than the screen and shrinks smoothly: pixels stay
+		// crisp and all the same size, with only their edges softened.
+		screen.imageSmoothingEnabled = !Number.isInteger(zoom);
 		screen.imageSmoothingQuality = "high";
-		screen.drawImage(enlarged.canvas, 0, 0, width * zoom, height * zoom);
+		screen.drawImage(buffer.canvas, 0, 0, width * zoom, height * zoom);
 	}
 }
