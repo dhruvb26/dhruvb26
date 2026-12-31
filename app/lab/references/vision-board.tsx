@@ -88,6 +88,7 @@ const privatePhotos: PrivatePhoto[] = [
 	{ id: "gym", alt: "Lifting dumbbells at the gym", x: 80, y: 614, width: 220, height: 452 },
 	{ id: "pullup", alt: "Pull-ups on an outdoor bar", x: 312, y: 614, width: 220, height: 452 },
 	{ id: "laptop", alt: "Working on a laptop outdoors", x: 312, y: 382, width: 220, height: 220 },
+	{ id: "journal", alt: "Open journal with instant photos", x: 1240, y: 1078, width: 220, height: 220 },
 	{ id: "watch", alt: "Omega Seamaster", x: 770, y: 376, width: 214, height: 214, tilt: 3 },
 	{ id: "car", alt: "Range Rover", x: 1217, y: 178, width: 366, height: 184 },
 	{ id: "family", alt: "Family", x: 904, y: 636, width: 480, height: 360, tilt: -2.5, print: true },
@@ -155,7 +156,7 @@ const notes: Note[] = [
 	{
 		id: "varanasi-family",
 		text: "bring them along",
-		x: 1032,
+		x: 1006,
 		y: 1204,
 		tilt: -4,
 		follows: ["varanasi", "family"],
