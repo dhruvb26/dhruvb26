@@ -21,7 +21,7 @@ import { type PenCurve, type PenPoint, pen, penArrow, penLoop, penStroke } from 
 import { type Moves, useMoves } from "./pieces-store";
 import { DeleteButton, StrokeTarget } from "./selectable-stroke";
 
-export const BOARD_WIDTH = 2004;
+export const BOARD_WIDTH = 2280;
 const BOARD_HEIGHT = 1390;
 const CELL = 220;
 const STEP = 232;
@@ -29,6 +29,7 @@ const INK = "#23211e";
 export const BOARD_COLORS = { ink: INK, paper: "#f5f3ee" };
 const RED = "#c8412b";
 const HIGHLIGHT = "#f7dc5e";
+const POST_IT = "#fbeea6";
 const PAPER = "radial-gradient(#d9d4c8 1.5px, transparent 1.5px) 0 0 / 29px 29px #f5f3ee";
 
 /** Top left corner of a grid cell. Leaving cells empty is what makes the grid look stepped. */
@@ -68,7 +69,7 @@ interface Cutout {
 const cutouts: Cutout[] = [
 	{ id: "jump", image: jump, alt: "Person leaping off a tower", x: 1372, y: 396, width: 300 },
 	{ id: "bjj", image: bjj, alt: "Two people training jiu jitsu", x: 637, y: 690, width: 218 },
-	{ id: "guitar", image: guitar, alt: "Acoustic guitar", x: 1410, y: 810, width: 218 },
+	{ id: "guitar", image: guitar, alt: "Acoustic guitar", x: 1540, y: 810, width: 218 },
 ];
 
 interface PrivatePhoto {
@@ -88,17 +89,32 @@ const privatePhotos: PrivatePhoto[] = [
 	{ id: "gym", alt: "Lifting dumbbells at the gym", x: 80, y: 614, width: 220, height: 452 },
 	{ id: "pullup", alt: "Pull-ups on an outdoor bar", x: 312, y: 614, width: 220, height: 452 },
 	{ id: "laptop", alt: "Working on a laptop outdoors", x: 312, y: 382, width: 220, height: 220 },
-	{ id: "journal", alt: "Open journal with instant photos", x: 1240, y: 1078, width: 220, height: 220 },
+	{
+		id: "journal",
+		alt: "Open journal with instant photos",
+		x: 1240,
+		y: 1078,
+		width: 220,
+		height: 220,
+	},
+	{
+		id: "gita",
+		alt: "Krishna and Arjuna on the chariot",
+		x: 1936,
+		y: 150,
+		width: 264,
+		height: 352,
+	},
 	{ id: "watch", alt: "Omega Seamaster", x: 770, y: 376, width: 214, height: 214, tilt: 3 },
 	{ id: "car", alt: "Range Rover", x: 1217, y: 178, width: 366, height: 184 },
 	{ id: "family", alt: "Family", x: 904, y: 636, width: 480, height: 360, tilt: -2.5, print: true },
 	{
 		id: "partner",
 		alt: "The two of us",
-		x: 1716,
-		y: 990,
-		width: 188,
-		height: 235,
+		x: 1936,
+		y: 960,
+		width: 220,
+		height: 275,
 		tilt: 2.5,
 		print: true,
 	},
@@ -115,7 +131,7 @@ interface Note {
 	follows: string[];
 }
 
-/** Notes say how two things connect. They never name the goal itself. */
+/** Notes say how two things connect. The goal itself goes on a post-it. */
 const notes: Note[] = [
 	{
 		id: "cities",
@@ -135,7 +151,6 @@ const notes: Note[] = [
 		follows: ["laptop", "sf"],
 	},
 	{ id: "watch", text: "a little reward", x: 1014, y: 452, tilt: 3, follows: ["watch"] },
-	{ id: "car-colour", text: "this colour", x: 1180, y: 98, tilt: -4, red: true, follows: ["car"] },
 	{ id: "car-coast", text: "windows down", x: 1488, y: 92, tilt: -3, follows: ["car", "sd"] },
 	{
 		id: "pullup-bjj",
@@ -162,9 +177,18 @@ const notes: Note[] = [
 		follows: ["varanasi", "family"],
 	},
 	{
+		id: "gita",
+		text: "same time tomorrow",
+		x: 1954,
+		y: 88,
+		tilt: -2,
+		red: true,
+		follows: ["gita"],
+	},
+	{
 		id: "guitar-partner",
 		text: "play along\nwith her",
-		x: 1634,
+		x: 1766,
 		y: 1296,
 		tilt: -3,
 		follows: ["guitar", "partner"],
@@ -172,12 +196,161 @@ const notes: Note[] = [
 	{
 		id: "partner-swim",
 		text: "you're\ncoming too",
-		x: 1742,
+		x: 1890,
 		y: 800,
 		tilt: 4,
 		follows: ["partner", "swim"],
 	},
 ];
+
+interface PostIt {
+	id: string;
+	text: string;
+	x: number;
+	y: number;
+	tilt: number;
+	/** Picture it is stuck next to, and moves with. */
+	on: string;
+}
+
+/** The goals in plain words, one beside each picture. */
+const postIts: PostIt[] = [
+	{
+		id: "gita",
+		text: "stay disciplined and get more spiritual, a little every day",
+		x: 2084,
+		y: 482,
+		tilt: -3,
+		on: "gita",
+	},
+	{
+		id: "cities",
+		text: "live in sf or nyc, whichever comes first",
+		x: 528,
+		y: 196,
+		tilt: 3,
+		on: "nyc",
+	},
+	{
+		id: "laptop",
+		text: "start my own thing and put it out there",
+		x: 546,
+		y: 338,
+		tilt: -3,
+		on: "laptop",
+	},
+	{
+		id: "watch",
+		text: "get a good watch, one i'll keep for life",
+		x: 976,
+		y: 524,
+		tilt: -2,
+		on: "watch",
+	},
+	{
+		id: "car",
+		text: "learn to drive, so i can take the wheel myself",
+		x: 1038,
+		y: 214,
+		tilt: -4,
+		on: "car",
+	},
+	{
+		id: "jump",
+		text: "put myself in uncomfortable situations, on purpose",
+		x: 1228,
+		y: 402,
+		tilt: 3,
+		on: "jump",
+	},
+	{
+		id: "sd",
+		text: "spend some time by the water in san diego",
+		x: 1752,
+		y: 72,
+		tilt: 4,
+		on: "sd",
+	},
+	{
+		id: "swim",
+		text: "learn swimming, until the deep end feels easy",
+		x: 1592,
+		y: 392,
+		tilt: -3,
+		on: "swim",
+	},
+	{
+		id: "gym",
+		text: "get fit and strong, a little more every week",
+		x: 14,
+		y: 560,
+		tilt: -4,
+		on: "gym",
+	},
+	{ id: "bjj", text: "start back bjj and keep showing up", x: 536, y: 862, tilt: 3, on: "bjj" },
+	{
+		id: "family",
+		text: "spend more time with family, all of us together",
+		x: 1392,
+		y: 764,
+		tilt: 3,
+		on: "family",
+	},
+	{
+		id: "guitar",
+		text: "get back into music, starting with the guitar",
+		x: 1728,
+		y: 896,
+		tilt: -3,
+		on: "guitar",
+	},
+	{
+		id: "partner",
+		text: "spend more time with manzus, and get closer",
+		x: 2100,
+		y: 1254,
+		tilt: -3,
+		on: "partner",
+	},
+	{
+		id: "food",
+		text: "eat healthy and vegetarian, no meat or eggs",
+		x: 36,
+		y: 1268,
+		tilt: -3,
+		on: "food",
+	},
+	{
+		id: "train",
+		text: "travel to one international destination",
+		x: 420,
+		y: 1280,
+		tilt: 2,
+		on: "train",
+	},
+	{
+		id: "varanasi",
+		text: "visit a holy place in india",
+		x: 860,
+		y: 1282,
+		tilt: -2,
+		on: "varanasi",
+	},
+	{
+		id: "journal",
+		text: "keep a journal, even if it's just a few lines",
+		x: 1160,
+		y: 1272,
+		tilt: -4,
+		on: "journal",
+	},
+];
+
+/** Pieces that drift along with others, and which ones they follow. */
+const follows = new Map<string, string[]>([
+	...notes.map((n): [string, string[]] => [`note:${n.id}`, n.follows]),
+	...postIts.map((p): [string, string[]] => [`post-it:${p.id}`, [p.on]]),
+]);
 
 /** Each end moves with its piece, and the curve stretches between them. */
 const arrows: { from: string; to: string; curve: PenCurve }[] = [
@@ -245,20 +418,20 @@ const arrows: { from: string; to: string; curve: PenCurve }[] = [
 		from: "guitar",
 		to: "partner",
 		curve: [
-			[1622, 1206],
-			[1642, 1262],
-			[1680, 1262],
-			[1706, 1212],
+			[1756, 1200],
+			[1786, 1262],
+			[1866, 1262],
+			[1922, 1204],
 		],
 	},
 	{
 		from: "partner",
 		to: "swim",
 		curve: [
-			[1862, 978],
-			[1972, 880],
-			[1942, 720],
-			[1832, 614],
+			[2072, 944],
+			[2170, 850],
+			[2090, 670],
+			[1846, 612],
 		],
 	},
 ];
@@ -271,20 +444,6 @@ const marks: { id: string; on: string; d: string }[] = [
 	{ id: "watch-loop", on: "watch", d: penLoop([874, 484], [54, 56], 2) },
 	{ id: "car-loop", on: "car", d: penLoop([1404, 272], [214, 116], 3) },
 	{ id: "swim-loop", on: "swim", d: penLoop([1810, 462], [40, 32], 4) },
-	{
-		id: "car-arrow",
-		on: "car",
-		d: penArrow(
-			[
-				[1262, 138],
-				[1282, 158],
-				[1296, 176],
-				[1314, 200],
-			],
-			4,
-			0.7,
-		),
-	},
 	// Bracket over the two cities.
 	{ id: "sf-bracket", on: "sf", d: stroke(1, [84, 142], [78, 112], [100, 118], [180, 116]) },
 	{ id: "nyc-bracket", on: "nyc", d: stroke(2, [440, 116], [520, 118], [538, 112], [530, 142]) },
@@ -322,9 +481,8 @@ function placeWith(moves: Moves) {
 	const order = Object.keys(moves);
 	const own = (id: string): Point => moves[PREFIX + id] ?? { x: 0, y: 0 };
 	const offset = (id: string): Point => {
-		const note = notes.find((n) => `note:${n.id}` === id);
-		if (!note) return own(id);
-		const followed = note.follows.map(own);
+		const followed = follows.get(id)?.map(own);
+		if (!followed) return own(id);
 		const drift = (axis: "x" | "y") =>
 			followed.reduce((sum, p) => sum + p[axis], 0) / followed.length;
 		return { x: own(id).x + drift("x"), y: own(id).y + drift("y") };
@@ -457,6 +615,28 @@ export function VisionBoard() {
 						height={Math.round((width * image.height) / image.width)}
 						draggable={false}
 						className="block max-w-none"
+					/>
+				</Movable>
+			))}
+			{postIts.map(({ id, text, x, y, tilt }) => (
+				<Movable
+					key={id}
+					id={`${PREFIX}post-it:${id}`}
+					className="shadow-sm"
+					style={{
+						...piece(`post-it:${id}`, x, y, tilt),
+						zIndex: 99,
+						width: 148,
+						padding: "10px 8px 10px 11px",
+						backgroundColor: POST_IT,
+					}}
+				>
+					<EditableText
+						id={`${PREFIX}post-it:${id}`}
+						text={text}
+						label="Post-it"
+						className="min-h-6 text-[27px] leading-[0.8]"
+						style={{ whiteSpace: "pre-wrap" }}
 					/>
 				</Movable>
 			))}
