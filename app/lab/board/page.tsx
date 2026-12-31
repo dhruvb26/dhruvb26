@@ -4,7 +4,6 @@ import { Show } from "@clerk/nextjs";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { LabControls } from "@/components/lab-controls";
 import { Spinner } from "@/components/ui/spinner";
 import { useUploadThing } from "@/lib/uploadthing";
 
@@ -201,7 +200,6 @@ export default function BoardPage() {
 						e.target.value = "";
 					}}
 				/>
-				<LabControls />
 			</div>
 		</Show>
 	);

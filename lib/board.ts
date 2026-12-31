@@ -10,7 +10,7 @@ function isImage(name: string) {
 	return IMAGE_EXTS.has(ext);
 }
 
-function getAppId() {
+export function getAppId() {
 	const token = process.env.UPLOADTHING_TOKEN;
 	if (!token) throw new Error("UPLOADTHING_TOKEN is not set");
 	const { appId } = JSON.parse(Buffer.from(token, "base64").toString());
