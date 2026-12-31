@@ -83,6 +83,8 @@ interface PrivatePhoto {
 	tilt?: number;
 	/** Adds the white border of an instant print. */
 	print?: boolean;
+	/** A torn-off bit of paper, lifted slightly off the board. */
+	scrap?: boolean;
 }
 
 const privatePhotos: PrivatePhoto[] = [
@@ -117,6 +119,36 @@ const privatePhotos: PrivatePhoto[] = [
 		height: 275,
 		tilt: 2.5,
 		print: true,
+	},
+	{
+		id: "act",
+		alt: "Act like the person you want to become",
+		x: 1042,
+		y: 18,
+		width: 136,
+		height: 194,
+		tilt: 3,
+		scrap: true,
+	},
+	{
+		id: "trust",
+		alt: "Trust the process",
+		x: 1688,
+		y: 650,
+		width: 164,
+		height: 96,
+		tilt: -3,
+		scrap: true,
+	},
+	{
+		id: "surround",
+		alt: "Surround yourself with people who get it",
+		x: 1770,
+		y: 1010,
+		width: 156,
+		height: 156,
+		tilt: -4,
+		scrap: true,
 	},
 ];
 
@@ -251,7 +283,7 @@ const postIts: PostIt[] = [
 		id: "car",
 		text: "learn to drive, so i can take the wheel myself",
 		x: 1038,
-		y: 214,
+		y: 232,
 		tilt: -4,
 		on: "car",
 	},
@@ -600,7 +632,7 @@ export function VisionBoard() {
 					key={photo.id}
 					id={PREFIX + photo.id}
 					label={photo.alt}
-					className={`z-10 ${photo.print ? "bg-white p-3 pb-10 shadow-sm" : ""}`}
+					className={`z-10 ${photo.print ? "bg-white p-3 pb-10 shadow-sm" : photo.scrap ? "shadow-sm" : ""}`}
 					style={piece(photo.id, photo.x, photo.y, photo.tilt)}
 				>
 					<PrivateImage {...photo} />
